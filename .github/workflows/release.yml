@@ -1,0 +1,196 @@
+# Builds Heritara for Windows, macOS (Apple Silicon) and Linux, then creates a GitHub release.
+# Run it by hand from the Actions tab. main makes a normal release; any other branch makes a test build.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_type:
+        description: "Draft (only you can see it) or public"
+        type: choice
+        options: [draft, public]
+        default: draft
+      bump:
+        description: "Which part of the version goes up"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  APP_NAME: Heritara
+  LINUX_PACKAGES: libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev build-essential file
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Install Linux packages
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
+      - run: npm ci
+      - name: Interface tests and checks
+        run: |
+          npm test
+          npm run lint
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test
+
+  version:
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # the releases API hides drafts from read-only tokens
+    outputs:
+      tag: ${{ steps.next.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Work out next version
+        id: next
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUMP: ${{ inputs.bump }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          branch_arg=()
+          if [ "$BRANCH" != main ]; then branch_arg=("$BRANCH"); fi
+          tag=$(
+            {
+              git tag --list
+              gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name'
+            } | bash .github/scripts/next_version.sh "$BUMP" "${branch_arg[@]}"
+          )
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Building $tag ($BUMP)" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: version
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows-x64
+          - os: macos-latest
+            target: macos-arm64
+          - os: ubuntu-24.04
+            target: linux-x64
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install Linux packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
+
+      - name: Check the Mac is Apple Silicon
+        if: runner.os == 'macOS'
+        run: test "$(uname -m)" = arm64
+
+      - name: Apply the release version
+        run: |
+          VERSION="${TAG#v}" perl -0pi -e 's/^version = "[^"]*"/version = "$ENV{VERSION}"/m' src-tauri/Cargo.toml
+          grep -m1 '^version' src-tauri/Cargo.toml
+
+      - run: npm ci
+
+      - name: Build
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            npx tauri build --bundles app
+          else
+            npx tauri build --no-bundle
+          fi
+
+      - name: Check and package the build
+        run: |
+          mkdir -p dist
+          NAME="$APP_NAME-$TAG-${{ matrix.target }}"
+          OUT=src-tauri/target/release
+          case "$RUNNER_OS" in
+            Windows)
+              EXE="$OUT/$APP_NAME.exe"
+              test -s "$EXE"
+              cp "$EXE" "dist/$NAME.exe"
+              ;;
+            macOS)
+              APP="$OUT/bundle/macos/$APP_NAME.app"
+              test -f "$APP/Contents/Resources/icon.icns"
+              test -x "$APP/Contents/MacOS/$APP_NAME"
+              ditto -c -k --keepParent "$APP" "dist/$NAME.zip"
+              ;;
+            Linux)
+              BIN="$OUT/$APP_NAME"
+              test -s "$BIN"
+              mkdir -p pkg && cp "$BIN" "pkg/$APP_NAME"
+              tar -czf "dist/$NAME.tar.gz" -C pkg "$APP_NAME"
+              ;;
+          esac
+          ls -l dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the tag on the built commit
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+      - name: Create the release
+        env:
+          RELEASE_TYPE: ${{ inputs.release_type }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          flags=()
+          if [ "$RELEASE_TYPE" = draft ]; then flags+=(--draft); fi
+          if [ "$BRANCH" != main ]; then flags+=(--prerelease --latest=false); fi
+          gh release create "$TAG" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "$APP_NAME $TAG" \
+            --generate-notes \
+            "${flags[@]}"

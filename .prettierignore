@@ -1,0 +1,6 @@
+build/
+.svelte-kit/
+src-tauri/
+Meta/
+Heritara-data/
+package-lock.json

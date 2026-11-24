@@ -1,0 +1,51 @@
+0 HEAD
+1 GEDC
+2 VERS 7.0
+1 SCHMA
+2 TAG _FAVOURITE https://example.com/heritara/_FAVOURITE
+1 SOUR HERITARA
+2 NAME Heritara
+1 LANG en
+0 @I1@ INDI
+1 NAME Arthur /Penrose/ Jr.
+2 GIVN Arthur
+2 SURN Penrose
+1 SEX M
+1 BIRT
+2 DATE 12 MAR 1890
+2 PLAC Bristol, England
+2 SOUR @S1@
+1 DEAT Y
+1 FAMS @F1@
+1 _FAVOURITE Y
+0 @I2@ INDI
+1 NAME Edith /Clarke/
+1 SEX F
+1 BIRT
+2 DATE 1893
+1 FAMS @F1@
+1 NOTE Edith kept the family letters.
+2 CONT
+2 CONT @@ signs in notes are written twice in the file.
+0 @I3@ INDI
+1 NAME Rose /Penrose/
+1 SEX F
+1 BIRT
+2 DATE 2 FEB 1917
+2 PLAC Bristol, England
+1 FAMC @F1@
+0 @I4@ INDI
+1 NAME Walter /Grey/
+1 SEX M
+1 ASSO @I2@
+2 ROLE FRIEND
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 CHIL @I3@
+1 MARR
+2 DATE 4 JUN 1915
+2 PLAC St Mary's Church, Bristol
+0 @S1@ SOUR
+1 TITL Bristol baptism register
+0 TRLR

@@ -11,6 +11,7 @@ Writes:
   assets/banner.png                       README banner, 1280 x 320 px at 2x
   assets/social-card.png                  GitHub social preview, 1280 x 640 px
   assets/brand-board.png                  brand board, 1600 x 1250 px at 2x
+  docs/icon.svg, social-card.png, apple-touch-icon.png   copies for the GitHub Pages site
 
 Run from the repo root (needs uv, https://docs.astral.sh/uv/):
   uv run assets/make_assets.py
@@ -232,6 +233,14 @@ def main() -> None:
     make_banner(ASSETS / "banner.png")
     make_social_card(ASSETS / "social-card.png")
     print("Banner and social card written: assets/banner.png, assets/social-card.png")
+
+    # Copies for the GitHub Pages site, which can only serve files inside docs/.
+    docs = ROOT / "docs"
+    if docs.is_dir():
+        (docs / "icon.svg").write_bytes(MASTER.read_bytes())
+        (docs / "social-card.png").write_bytes((ASSETS / "social-card.png").read_bytes())
+        icon_image(180).save(str(docs / "apple-touch-icon.png"))
+        print("Site copies written: docs/icon.svg, docs/social-card.png, docs/apple-touch-icon.png")
 
     sys.path.insert(0, str(ASSETS))
     from brand_board import Board, contrast

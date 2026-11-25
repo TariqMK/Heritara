@@ -1,0 +1,365 @@
+<!-- Heritara product page: what the app does, live previews of its views, and the downloads. -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Heritara: your family tree, your file, offline</title>
+    <meta
+      name="description"
+      content="Build your family tree on your own computer and keep it in a standard file other genealogy apps can open. Free for Windows, macOS and Linux. Works offline."
+    />
+    <meta name="theme-color" content="#111113" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Heritara" />
+    <meta property="og:description" content="Your family tree. Your file. Offline." />
+    <meta property="og:url" content="https://tariqmk.github.io/Heritara/" />
+    <meta property="og:image" content="https://tariqmk.github.io/Heritara/social-card.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Heritara" />
+    <meta name="twitter:description" content="Your family tree. Your file. Offline." />
+    <meta name="twitter:image" content="https://tariqmk.github.io/Heritara/social-card.png" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="nav">
+      <div class="nav-inner">
+        <a class="brand" href="#top" aria-label="Heritara home">
+          <img src="icon.svg" alt="" width="28" height="28" />
+          <span>Heritara</span>
+        </a>
+        <nav class="nav-links" aria-label="Page">
+          <a href="#features">Features</a>
+          <a href="#download">Download</a>
+          <a href="https://github.com/TariqMK/Heritara">GitHub</a>
+        </nav>
+        <a class="btn small" href="#download">Download</a>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <svg
+          class="motif"
+          viewBox="0 0 1200 520"
+          preserveAspectRatio="xMidYMin slice"
+          aria-hidden="true"
+        >
+          <g fill="none" stroke="currentColor" stroke-width="1">
+            <path d="M150 40V120H450V40M300 120V200" />
+            <path d="M750 40V120H1050V40M900 120V200" />
+            <path d="M300 200V280H900V200M600 280V380" />
+            <path d="M75 0V40H225V0M375 0V40H525V0M675 0V40H825V0M975 0V40H1125V0" />
+          </g>
+          <g fill="currentColor">
+            <circle cx="150" cy="40" r="3" />
+            <circle cx="450" cy="40" r="3" />
+            <circle cx="750" cy="40" r="3" />
+            <circle cx="1050" cy="40" r="3" />
+            <circle cx="300" cy="200" r="3" />
+            <circle cx="900" cy="200" r="3" />
+            <circle cx="600" cy="380" r="3" />
+          </g>
+        </svg>
+
+        <div class="hero-text">
+          <h1>Your family tree.<br />Your file. Offline.</h1>
+          <p class="lede">
+            Build your family tree on your own computer and keep it in a standard file other
+            genealogy apps can open.
+          </p>
+          <div class="actions">
+            <a
+              id="hero-download"
+              class="btn primary"
+              href="https://github.com/TariqMK/Heritara/releases/latest"
+              >Download</a
+            >
+            <a class="btn ghost" href="https://github.com/TariqMK/Heritara">View source</a>
+          </div>
+          <p id="hero-meta" class="meta">Free · Offline · No tracking · Windows, macOS, Linux</p>
+        </div>
+
+        <div
+          class="window hero-window"
+          aria-label="A live preview of Heritara's Tree view"
+          role="img"
+        >
+          <div class="app-bar">
+            <div class="app-title">
+              <strong>Heritara</strong><span class="mono dim">v1.0.0</span><span class="dim">/</span
+              ><span class="hide-sm">Ashworth family.ged</span>
+            </div>
+            <div class="app-tools">
+              <div class="seg">
+                <span>Person</span><span>Pedigree</span><span class="on">Tree</span>
+              </div>
+              <span class="tool">New</span><span class="tool">Open…</span
+              ><span class="tool off">Save</span><span class="tool">Export…</span>
+            </div>
+          </div>
+          <div class="app-body">
+            <aside class="people">
+              <div class="field">Search</div>
+              <div class="add">Add Person</div>
+              <div class="count"><span id="hero-count">20 people</span></div>
+              <div class="list"><ul id="hero-list"></ul></div>
+            </aside>
+            <div class="chart-area">
+              <div class="chart-head">
+                <strong>Family Tree</strong>
+                <span class="dim">20 people · 5 generations</span>
+                <span class="grow"></span>
+                <span class="zoom"
+                  ><span>−</span><span class="mono" id="hero-zoom">100%</span><span>+</span></span
+                >
+                <span class="tool boxed">Fit</span>
+                <span class="tool boxed hide-sm">Edit Person</span>
+              </div>
+              <div class="tree-wrap"><div class="tree" id="hero-tree"></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="principles" aria-label="Principles">
+        <div class="principle">
+          <h2>Stays on your computer.</h2>
+          <p>
+            Works offline. No accounts, no tracking, no adverts. It only goes online when you check
+            for updates.
+          </p>
+        </div>
+        <div class="principle">
+          <h2>Your tree, in a standard file.</h2>
+          <p>
+            Saved as GEDCOM 7, the standard format for family trees. For apps that can't open GEDCOM
+            7 yet, export a GEDCOM 5.5.1 copy.
+          </p>
+        </div>
+        <div class="principle">
+          <h2>Nothing changes until you save.</h2>
+          <p>Undo any change. Heritara asks before you close a tree with unsaved changes.</p>
+        </div>
+      </section>
+
+      <section id="features" class="features">
+        <h2 class="section-title">See your family the way you think about it.</h2>
+        <p class="section-sub">Three views of the same family, and a quick way to find anyone.</p>
+
+        <article class="panel wide">
+          <div class="panel-text">
+            <h3>Anyone's ancestors, one click away.</h3>
+            <p>
+              The Pedigree view puts one person on the left and their parents, grandparents and
+              great-grandparents to the right. Select an ancestor to move the chart to them.
+            </p>
+            <p class="keys"><kbd data-key="2">⌘2</kbd> Pedigree</p>
+          </div>
+          <div class="window">
+            <div class="ped-head">
+              <span class="dim hide-sm">‹ ›</span>
+              <strong id="ped-title" class="one-line">Ancestors of Eleanor Ashworth</strong>
+              <span class="grow"></span>
+              <span class="gens hide-sm"
+                ><span>3</span><span class="on">4</span><span>5</span><span>6</span></span
+              >
+            </div>
+            <div class="pedigree" id="pedigree"></div>
+          </div>
+        </article>
+
+        <div class="panel-row">
+          <article class="panel">
+            <div class="panel-text">
+              <h3>Type dates the way you say them.</h3>
+              <p>
+                "2 February 1917" or "about 1890" is saved as a standard date. Anything else, like
+                "the winter of the big snow", is kept in your words.
+              </p>
+            </div>
+            <div class="window">
+              <div class="person">
+                <div class="person-name">
+                  Henry Ashworth <span class="mono dim">1890–1962</span>
+                </div>
+                <div class="label">Birth date</div>
+                <div class="input mono-ish">
+                  <span id="date-text"></span><span class="caret" id="caret"></span>
+                </div>
+                <div class="status one-line" id="date-status">&nbsp;</div>
+                <div class="label">Place</div>
+                <div class="input">Ripon, Yorkshire, England</div>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-text">
+              <h3>Find anyone in seconds.</h3>
+              <p>Search by name or year. Accents don't matter, so "zoe" finds Zoë.</p>
+              <p class="keys"><kbd data-key="F">⌘F</kbd> Search</p>
+            </div>
+            <div class="window">
+              <div class="search">
+                <div class="input"><span id="search-text"></span><span class="caret"></span></div>
+                <div class="count" id="search-count">20 people</div>
+                <ul class="rows" id="search-list"></ul>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="grid">
+          <div class="cell">
+            <h3>Your family, connected <kbd data-key="1">⌘1</kbd></h3>
+            <p>Each person shows their parents, partners and children together.</p>
+          </div>
+          <div class="cell">
+            <h3>See anyone's ancestors <kbd data-key="2">⌘2</kbd></h3>
+            <p>Up to six generations, one person's line at a time.</p>
+          </div>
+          <div class="cell">
+            <h3>The whole family on one chart <kbd data-key="3">⌘3</kbd></h3>
+            <p>Oldest generation at the top. Zoom out to see everyone.</p>
+          </div>
+          <div class="cell">
+            <h3>Dates in your words</h3>
+            <p>"about 1900" and "between 1890 and 1895" become standard dates.</p>
+          </div>
+          <div class="cell">
+            <h3>Find anyone <kbd data-key="F">⌘F</kbd></h3>
+            <p>Search names and years. Accents are ignored.</p>
+          </div>
+          <div class="cell">
+            <h3>Change your mind safely <kbd data-key="Z">⌘Z</kbd></h3>
+            <p>Undo and redo every change to your tree.</p>
+          </div>
+          <div class="cell">
+            <h3>No lock-in</h3>
+            <p>
+              A standard GEDCOM 7 file. Details from other apps are kept, even ones Heritara doesn't
+              use.
+            </p>
+          </div>
+          <div class="cell">
+            <h3>Moves with you</h3>
+            <p>
+              Settings sit in a folder next to the app. Move the app and everything comes with it.
+            </p>
+          </div>
+          <div class="cell">
+            <h3>Bring your old trees</h3>
+            <p>
+              Open GEDCOM 5.5 and 5.5.1 files from older apps. Your original file stays as it was.
+            </p>
+          </div>
+          <div class="cell">
+            <h3>Share with older apps</h3>
+            <p>Export a GEDCOM 5.5.1 copy for apps that can't open GEDCOM 7 yet.</p>
+          </div>
+          <div class="cell">
+            <h3>Free and open source</h3>
+            <p>No price, no subscription. The code is on GitHub under GPL-3.0.</p>
+          </div>
+          <div class="cell">
+            <h3>Light and dark</h3>
+            <p>Follows your computer's appearance setting.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="download" class="download">
+        <h2 class="section-title">Download Heritara</h2>
+        <p class="section-sub mono" id="dl-version">Free · Latest release on GitHub</p>
+        <div class="platforms">
+          <a
+            class="platform"
+            data-os="windows"
+            href="https://github.com/TariqMK/Heritara/releases/latest"
+          >
+            <span class="p-name">Windows</span>
+            <span class="p-meta mono"><span>.exe</span> · <span class="size">x64</span></span>
+            <span class="p-note"
+              >Windows 10 or later. Uses WebView2, which Windows 10 and 11 include.</span
+            >
+          </a>
+          <div class="platform-wrap">
+            <a
+              class="platform"
+              data-os="macos"
+              href="https://github.com/TariqMK/Heritara/releases/latest"
+            >
+              <span class="p-name">macOS</span>
+              <span class="p-meta mono"
+                ><span>.zip</span> · <span class="size">Apple Silicon</span></span
+              >
+              <span class="p-note">Apple Silicon (M1 or newer). Not notarised by Apple yet.</span>
+            </a>
+            <details class="mac-help">
+              <summary>First time opening it? Here's how</summary>
+              <ol>
+                <li>Open Heritara and click <b>Done</b> on the warning.</li>
+                <li>
+                  Open <b>System Settings → Privacy &amp; Security</b>, scroll down to the message
+                  saying "Heritara" was blocked, and click <b>Open Anyway</b>.
+                </li>
+                <li>Enter your password, then click <b>Open</b>. You only need to do this once.</li>
+              </ol>
+            </details>
+          </div>
+          <a
+            class="platform"
+            data-os="linux"
+            href="https://github.com/TariqMK/Heritara/releases/latest"
+          >
+            <span class="p-name">Linux</span>
+            <span class="p-meta mono"><span>.tar.gz</span> · <span class="size">x64</span></span>
+            <span class="p-note"
+              >64-bit. Needs WebKitGTK 4.1, which most desktop Linux systems have.</span
+            >
+          </a>
+        </div>
+        <p class="fine">
+          Put Heritara in a folder you can change, such as Documents or Applications. It keeps its
+          settings in a folder next to itself. Want to build it yourself?
+          <a href="https://github.com/TariqMK/Heritara#for-developers">See the developer notes.</a>
+        </p>
+      </section>
+
+      <section class="feedback">
+        <p>
+          Found a problem or have an idea?
+          <a href="https://github.com/TariqMK/Heritara/issues/new?template=bug.yml"
+            >Report a problem</a
+          >
+          or
+          <a href="https://github.com/TariqMK/Heritara/issues/new?template=idea.yml"
+            >suggest an idea</a
+          >.
+        </p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span class="brand"
+          ><img src="icon.svg" alt="" width="22" height="22" /><span>Heritara</span></span
+        >
+        <span class="dim"
+          >Free and open source under GPL-3.0. Keep a backup of your tree files.</span
+        >
+        <span class="grow"></span>
+        <a href="https://github.com/TariqMK/Heritara">GitHub</a>
+        <a href="https://github.com/TariqMK/Heritara/releases">Releases</a>
+        <a href="https://github.com/TariqMK/Heritara/issues">Issues</a>
+      </div>
+    </footer>
+  </body>
+</html>

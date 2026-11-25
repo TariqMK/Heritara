@@ -168,10 +168,11 @@ fn build_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::
     if let Some(view) = submenu("View") {
         view.insert(&item("view-person", "Person", "CmdOrCtrl+1")?, 0)?;
         view.insert(&item("view-pedigree", "Pedigree", "CmdOrCtrl+2")?, 1)?;
-        view.insert(&PredefinedMenuItem::separator(app)?, 2)?;
-        view.insert(&item("back", "Back", "CmdOrCtrl+[")?, 3)?;
-        view.insert(&item("forward", "Forward", "CmdOrCtrl+]")?, 4)?;
-        view.insert(&PredefinedMenuItem::separator(app)?, 5)?;
+        view.insert(&item("view-tree", "Family Tree", "CmdOrCtrl+3")?, 2)?;
+        view.insert(&PredefinedMenuItem::separator(app)?, 3)?;
+        view.insert(&item("back", "Back", "CmdOrCtrl+[")?, 4)?;
+        view.insert(&item("forward", "Forward", "CmdOrCtrl+]")?, 5)?;
+        view.insert(&PredefinedMenuItem::separator(app)?, 6)?;
     }
     // Undo and Redo go to the window, which undoes typing in a field or the last tree edit.
     if let Some(edit) = submenu("Edit") {
@@ -297,9 +298,10 @@ pub fn run() {
             {
                 app.set_menu(build_menu(app.handle())?)?;
                 app.on_menu_event(|app, event| {
-                    const OURS: [&str; 12] = [
+                    const OURS: [&str; 13] = [
                         "view-person",
                         "view-pedigree",
+                        "view-tree",
                         "back",
                         "forward",
                         "report-problem",

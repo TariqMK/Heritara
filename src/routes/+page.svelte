@@ -11,6 +11,7 @@
   import PersonEditor from "$lib/components/PersonEditor.svelte";
   import PersonPicker from "$lib/components/PersonPicker.svelte";
   import PedigreeView from "$lib/components/PedigreeView.svelte";
+  import FamilyTreeView from "$lib/components/FamilyTreeView.svelte";
   import {
     displayName,
     emptyEdit,
@@ -79,7 +80,8 @@
     notice: null,
   });
   let selectedId = $state<string | null>(null);
-  let view = $state<"person" | "pedigree">("person");
+  type View = "person" | "pedigree" | "tree";
+  let view = $state<View>("person");
   let generations = $state(4);
   // Back and forward through the people you have looked at, like a browser.
   let history = $state<string[]>([]);
@@ -289,7 +291,7 @@
   const canBack = $derived(historyAt > 0);
   const canForward = $derived(historyAt < history.length - 1);
 
-  function showView(next: "person" | "pedigree") {
+  function showView(next: View) {
     view = next;
   }
 
@@ -366,6 +368,7 @@
     redo,
     "view-person": () => showView("person"),
     "view-pedigree": () => showView("pedigree"),
+    "view-tree": () => showView("tree"),
     back: () => goHistory(-1),
     forward: () => goHistory(1),
     "view-logs": () => viewLogs(),
@@ -400,6 +403,7 @@
       y: "redo",
       "1": "view-person",
       "2": "view-pedigree",
+      "3": "view-tree",
     };
     const action = map[key];
     if (!action) return;
@@ -532,7 +536,17 @@
           onadd={addAndEdit}
         />
         <div class="detail">
-          {#if selected && view === "pedigree"}
+          {#if view === "tree" && snap.people.length > 0}
+            <FamilyTreeView
+              snapshot={snap}
+              {selectedId}
+              onselect={select}
+              onedit={(id) => {
+                select(id);
+                showView("person");
+              }}
+            />
+          {:else if selected && view === "pedigree"}
             <PedigreeView
               snapshot={snap}
               rootId={selected.id}
@@ -629,6 +643,15 @@
             onclick={() => showView("pedigree")}
           >
             Pedigree
+          </button>
+          <button
+            role="radio"
+            aria-checked={view === "tree"}
+            class:on={view === "tree"}
+            title={`Family Tree (${isMac ? "⌘" : "Ctrl+"}3)`}
+            onclick={() => showView("tree")}
+          >
+            Tree
           </button>
         </div>
         <button class="btn quiet" onclick={newTree}>New</button>

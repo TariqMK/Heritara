@@ -7,7 +7,7 @@ Build your family tree on your own computer and keep it in a standard file that 
 **Contents:** [What it does](#what-it-does) · [Privacy](#privacy) · [Download](#download) · [How to use](#how-to-use) · [Report a problem](#report-a-problem) · [For developers](#for-developers) · [Licence](#licence)
 
 > [!NOTE]
-> Heritara is in early development. You can build, open and save a family tree and explore anyone's ancestors today. Photos and documents, sources, the descendants view, the timeline and printing are coming next.
+> Heritara is in early development. You can build, open and save a family tree, see your whole family on one chart and explore anyone's ancestors today. Photos and documents, sources, the descendants view, the timeline and printing are coming next.
 
 ## What it does
 
@@ -16,6 +16,10 @@ Heritara is a desktop app for Windows, macOS and Linux. It helps you record your
 ### Your family, connected
 
 Add people with their names, sex, and birth and death dates and places. Each person shows their parents, partners and children together, so you see their close family at a glance. Select anyone to go straight to them.
+
+### See your whole family
+
+The Tree view shows everyone in your file on one chart. The oldest generation is at the top, and each generation below it is one row. Partners sit side by side, and their children are below them. Zoom out to see everything, or zoom in to read names and years.
 
 ### See anyone's ancestors
 
@@ -97,6 +101,16 @@ You can run this instead:
 4. Select the person from the list, or select **Add "…" as a new person**.
 
 To go to a relative, select their card. To remove a relationship, point to the card and select **×**. This removes only the link, not the person.
+
+### See the whole family
+
+1. Select **Tree** at the top of the window, or press ⌘3 (Ctrl+3).
+2. To see everyone at once, select **Fit**.
+3. To zoom, select **−** or **+**, pinch on a trackpad, or hold Ctrl and scroll. Select the percentage to go back to 100%.
+4. Select a person to highlight them. The list on the left shows the same person.
+5. To edit a person, double-click them, or select them and select **Edit Person**.
+
+Select someone in the list on the left to move the chart to them. People who are not linked to the rest of the family are shown on the right.
 
 ### Explore ancestors
 

@@ -1,6 +1,6 @@
 ![Heritara. Your family tree. Your file. Offline.](assets/banner.png)
 
-Build your family tree on your own computer and keep it in a standard file that any genealogy app can open. Works offline. Sends no data.
+Build your family tree on your own computer and keep it in a standard file other genealogy apps can open. Works offline. Sends no data.
 
 **Contents:** [What it does](#what-it-does) · [Privacy](#privacy) · [Download](#download) · [How to use](#how-to-use) · [Report a problem](#report-a-problem) · [For developers](#for-developers) · [Licence](#licence)
 
@@ -52,13 +52,19 @@ Undo and redo every change. Heritara asks before you close a tree with unsaved c
 
 ### Open format, no lock-in
 
-Your tree is a standard GEDCOM 7 file. Gramps, Ancestry, MyHeritage and most other genealogy apps can open it. You can move your research to another app at any time. Heritara keeps everything in a file from another app, even details it doesn't use itself.
+Your tree is a standard GEDCOM 7 file, so you can move your research to another app at any time. Heritara keeps everything in a file from another app, even details it doesn't use itself.
+
+Many genealogy apps and websites can't open GEDCOM 7 yet. For those, export a GEDCOM 5.5.1 copy of your tree.
+
+### Bring your old trees with you
+
+Open GEDCOM 5.5 and 5.5.1 files from older genealogy apps, including files with old character sets. Heritara converts them to GEDCOM 7 and shows you what changed. Your original file stays as it was.
 
 ## Privacy
 
 - Heritara works offline. Your family tree never leaves your computer.
 - No accounts, no tracking, no adverts.
-- You choose where your family tree files are saved. Heritara changes a tree file only when you select **Save**.
+- You choose where your family tree files are saved. Heritara changes a tree file only when you select **Save**. Opening an older GEDCOM file never changes it.
 - Settings and the log file are kept in the `Heritara-data` folder next to the app. Move the app and the folder together, and everything comes with it.
 - The app keeps a log file, `Heritara.log`, in the `Heritara-data` folder. It records what the app does and any errors, including file names, to help fix problems. It never leaves your computer unless you send it. To find it, select **View Logs** in Settings.
 - When you select the version number, the app asks GitHub (api.github.com) for the latest release. It sends nothing else and nothing is downloaded.
@@ -144,6 +150,25 @@ A **›** next to a name means there are more ancestors. Select that person to s
 
 > [!TIP]
 > Press ⌘Z (Ctrl+Z) to undo a change and ⌘⇧Z (Ctrl+Y) to redo it. Press ⌘F (Ctrl+F) to search. Press ⌘[ and ⌘] (Alt+Left and Alt+Right) to go back and forward between people.
+
+### Open an older GEDCOM file
+
+1. Select **Open…** and choose the file.
+2. Read the bar at the top of the window. It shows which GEDCOM version the file uses.
+3. To see what Heritara converted, select **What Changed**.
+4. Select **Save as GEDCOM 7…**. Heritara suggests a new name next to the original, for example `Smith (GEDCOM 7).ged`.
+
+> [!NOTE]
+> Heritara never saves over the older file. Keep it if another app still needs GEDCOM 5.5.1.
+
+### Share with an app that can't open GEDCOM 7
+
+1. Open your tree.
+2. Select **Export…** at the top of the window. On macOS, you can also select **File > Export as GEDCOM 5.5.1…**.
+3. Choose a name and a folder. Heritara suggests a name like `Smith (GEDCOM 5.5.1).ged`.
+4. Import that file into the other app.
+
+The export is a copy. Your tree and its GEDCOM 7 file don't change. A few GEDCOM 7 details have no place in GEDCOM 5.5.1. Heritara keeps them in the file, but other apps may ignore them. The message after the export tells you if this happened.
 
 ### Delete a person
 

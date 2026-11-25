@@ -9,6 +9,7 @@ import {
   relativesOf,
   sortPeople,
   splitTypedName,
+  treeName,
   type Person,
   type Snapshot,
 } from "./tree";
@@ -95,5 +96,23 @@ describe("relatives", () => {
 
   it("copes with an unknown person", () => {
     expect(relativesOf(snapshot, "I99").parents).toEqual([]);
+  });
+});
+
+describe("tree name", () => {
+  it("uses the file name, then the converted file's name, then Untitled", () => {
+    expect(treeName(snapshot)).toBe("Penrose.ged");
+    const converted: Snapshot = {
+      ...snapshot,
+      fileName: null,
+      upgrade: {
+        fromVersion: "5.5.1",
+        sourceName: "Old tree.ged",
+        suggestedPath: "/trees/Old tree (GEDCOM 7).ged",
+        changes: [],
+      },
+    };
+    expect(treeName(converted)).toBe("Old tree.ged");
+    expect(treeName({ ...snapshot, fileName: null })).toBe("Untitled");
   });
 });

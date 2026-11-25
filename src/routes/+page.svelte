@@ -20,6 +20,7 @@
     sortPeople,
     splitTypedName,
     tree,
+    treeName,
     type Event,
     type Person,
     type PersonEdit,
@@ -78,6 +79,7 @@
     people: [],
     families: [],
     notice: null,
+    upgrade: null,
   });
   let selectedId = $state<string | null>(null);
   type View = "person" | "pedigree" | "tree";
@@ -92,6 +94,7 @@
   let givenInput = $state<HTMLInputElement>();
   let picker: PersonPicker;
   let unsavedDialog: HTMLDialogElement;
+  let upgradeDialog: HTMLDialogElement;
   let unsavedResolve: ((choice: "save" | "discard" | "cancel") => void) | null = null;
 
   const selected = $derived(snap.people.find((p) => p.id === selectedId) ?? null);
@@ -100,7 +103,7 @@
   // Window title: the file name, and "Edited" while there are unsaved changes.
   $effect(() => {
     const title = snap.open
-      ? `${snap.fileName ?? "Untitled"}${snap.dirty ? " — Edited" : ""}`
+      ? `${treeName(snap)}${snap.upgrade ? ` (GEDCOM ${snap.upgrade.fromVersion})` : ""}${snap.dirty ? " — Edited" : ""}`
       : "Heritara";
     getCurrentWindow()
       .setTitle(title)
@@ -202,11 +205,34 @@
     if (!snap.open) return false;
     await settle();
     const path = await saveDialog({
-      defaultPath: snap.fileName ?? "Family tree.ged",
+      defaultPath: snap.upgrade?.suggestedPath ?? snap.fileName ?? "Family tree.ged",
       filters: GEDCOM_FILTER,
     });
     if (!path) return false;
     return (await apply(() => tree.saveAs(path))) === true;
+  }
+
+  /** Writes a GEDCOM 5.5.1 copy for apps that can't open GEDCOM 7. The open tree stays as it is. */
+  async function exportTree() {
+    if (!snap.open) return;
+    await settle();
+    const stem = treeName(snap).replace(/\.ged$/i, "");
+    const path = await saveDialog({
+      title: "Export as GEDCOM 5.5.1",
+      defaultPath: `${stem} (GEDCOM 5.5.1).ged`,
+      filters: GEDCOM_FILTER,
+    });
+    if (!path) return;
+    const notes = await enqueue(() => tree.export551(path));
+    if (!notes) return;
+    const name = path.split(/[\\/]/).pop();
+    banner = {
+      kind: "info",
+      text:
+        notes.length === 0
+          ? `Exported “${name}” as GEDCOM 5.5.1.`
+          : `Exported “${name}” as GEDCOM 5.5.1. Some GEDCOM 7 details have no place in 5.5.1 and were kept as extension tags, which other apps may ignore. View Logs lists them.`,
+    };
   }
 
   function inTextField() {
@@ -364,6 +390,7 @@
     open: openTree,
     save: saveTree,
     "save-as": saveTreeAs,
+    "export-551": exportTree,
     undo,
     redo,
     "view-person": () => showView("person"),
@@ -507,6 +534,17 @@
       </div>
     {/if}
 
+    {#if snap.upgrade}
+      <div class="banner upgrade" role="status">
+        <span>
+          <strong>{snap.upgrade.sourceName}</strong> is a GEDCOM {snap.upgrade.fromVersion} file. Heritara
+          converted it to GEDCOM 7. The original file is not changed.
+        </span>
+        <button class="btn quiet" onclick={() => upgradeDialog.showModal()}>What Changed</button>
+        <button class="btn primary" onclick={saveTreeAs}>Save as GEDCOM 7…</button>
+      </div>
+    {/if}
+
     {#if !snap.open}
       <section class="empty">
         <svg class="glyph" viewBox="0 0 64 64" aria-hidden="true">
@@ -519,6 +557,7 @@
         <h1>Start your family tree</h1>
         <p>
           Heritara keeps your tree in a standard GEDCOM 7 file that other genealogy apps can open.
+          It also opens older GEDCOM 5.5 and 5.5.1 files and converts them.
         </p>
         <div class="start">
           <button class="btn primary" onclick={newTree}>New Tree</button>
@@ -618,7 +657,7 @@
       {#if snap.open}
         <span class="file" title={snap.path ?? "Not saved yet"}>
           <span class="sep" aria-hidden="true">/</span>
-          {snap.fileName ?? "Untitled"}
+          {treeName(snap)}
           {#if snap.dirty}<span class="edited">Edited</span>{/if}
         </span>
       {/if}
@@ -657,6 +696,13 @@
         <button class="btn quiet" onclick={newTree}>New</button>
         <button class="btn quiet" onclick={openTree}>Open…</button>
         <button class="btn" disabled={!snap.dirty && !!snap.path} onclick={saveTree}>Save</button>
+        <button
+          class="btn quiet"
+          title="Export as GEDCOM 5.5.1, for genealogy apps that can't open GEDCOM 7 yet"
+          onclick={exportTree}
+        >
+          Export…
+        </button>
       {/if}
       <button
         class="icon-btn"
@@ -686,7 +732,7 @@
     answerUnsaved("cancel");
   }}
 >
-  <h2 id="unsaved-title">Save changes to “{snap.fileName ?? "Untitled"}”?</h2>
+  <h2 id="unsaved-title">Save changes to “{treeName(snap)}”?</h2>
   <p>Your changes will be lost if you don't save them.</p>
   <div class="actions split">
     <button class="btn" onclick={() => answerUnsaved("discard")}>Don't Save</button>
@@ -695,6 +741,44 @@
       <!-- svelte-ignore a11y_autofocus -->
       <button class="btn primary" autofocus onclick={() => answerUnsaved("save")}>Save</button>
     </span>
+  </div>
+</dialog>
+
+<dialog bind:this={upgradeDialog} onclick={closeOnBackdrop} aria-labelledby="upgrade-title">
+  <h2 id="upgrade-title">Converted to GEDCOM 7</h2>
+  {#if snap.upgrade}
+    <p>
+      “{snap.upgrade.sourceName}” uses GEDCOM {snap.upgrade.fromVersion}. Heritara made these
+      changes to the open copy. Nothing is deleted: data GEDCOM 7 has no place for is kept as an
+      extension tag or a phrase.
+    </p>
+    {#if snap.upgrade.changes.length > 0}
+      <ul class="changes">
+        {#each snap.upgrade.changes as change, i (i)}
+          <li>{change}</li>
+        {/each}
+      </ul>
+    {:else}
+      <p class="hint">Only the version number in the header changed.</p>
+    {/if}
+    <p class="hint">
+      Save as GEDCOM 7 writes a new file. Keep the original if another app still needs GEDCOM
+      {snap.upgrade.fromVersion}.
+    </p>
+  {/if}
+  <div class="actions">
+    <button class="btn" onclick={() => upgradeDialog.close()}>Close</button>
+    <!-- svelte-ignore a11y_autofocus -->
+    <button
+      class="btn primary"
+      autofocus
+      onclick={() => {
+        upgradeDialog.close();
+        saveTreeAs();
+      }}
+    >
+      Save as GEDCOM 7…
+    </button>
   </div>
 </dialog>
 
@@ -869,6 +953,17 @@
 
   .banner span {
     flex: 1;
+  }
+
+  .changes {
+    margin: 0 0 12px;
+    padding-left: 20px;
+    max-height: 50vh;
+    overflow: auto;
+  }
+
+  .changes li {
+    margin-bottom: 4px;
   }
 
   .close {

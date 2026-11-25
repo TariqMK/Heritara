@@ -135,13 +135,23 @@ impl fmt::Display for ParseError {
 
 impl std::error::Error for ParseError {}
 
+/// GEDCOM 7 ids use capital letters, digits and "_". Older files also use small letters
+/// and other signs (like "@I-12@"), so those are read too; the upgrade step renames them.
 fn is_xref(s: &str) -> bool {
     s.len() >= 3
         && s.starts_with('@')
         && s.ends_with('@')
-        && s[1..s.len() - 1]
+        && s[1..s.len() - 1].chars().enumerate().all(|(i, c)| {
+            c.is_alphanumeric() || c == '_' || (i > 0 && c != '@' && !c.is_whitespace())
+        })
+}
+
+/// True for an id that is valid in GEDCOM 7.
+pub fn is_gedcom7_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
             .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
 }
 
 fn is_tag(s: &str) -> bool {
@@ -322,6 +332,97 @@ fn write_node(out: &mut String, node: &Node, level: usize) {
     }
 }
 
+/// GEDCOM 5.5.1 allows 255 characters a line; long text is split with CONC well below that.
+const CONC_AT: usize = 200;
+
+/// Splits one line of text into pieces of at most CONC_AT bytes. Pieces never start or
+/// end with a space where that can be avoided, because some apps drop those spaces, and
+/// never start with "@", which could be read as a pointer.
+fn conc_pieces(text: &str) -> Vec<&str> {
+    let mut pieces = Vec::new();
+    let mut rest = text;
+    while rest.len() > CONC_AT {
+        let mut cut = CONC_AT;
+        while !rest.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        let ok = |i: usize| {
+            rest.is_char_boundary(i)
+                && !rest[..i].ends_with(' ')
+                && !rest[i..].starts_with(' ')
+                && !rest[i..].starts_with('@')
+        };
+        if let Some(better) = (cut / 2..=cut).rev().find(|&i| ok(i)) {
+            cut = better;
+        }
+        pieces.push(&rest[..cut]);
+        rest = &rest[cut..];
+    }
+    pieces.push(rest);
+    pieces
+}
+
+fn write_node_551(out: &mut String, node: &Node, level: usize) {
+    let line_start = |out: &mut String, level: usize, tag: &str| {
+        out.push_str(&level.to_string());
+        out.push(' ');
+        out.push_str(tag);
+    };
+    out.push_str(&level.to_string());
+    if let Some(x) = &node.xref {
+        out.push_str(" @");
+        out.push_str(x);
+        out.push('@');
+    }
+    out.push(' ');
+    out.push_str(&node.tag);
+    match &node.value {
+        None => {}
+        Some(Value::Pointer(p)) => {
+            out.push_str(" @");
+            out.push_str(p);
+            out.push('@');
+        }
+        Some(Value::Text(t)) => {
+            for (i, part) in t.split('\n').enumerate() {
+                if i > 0 {
+                    out.push_str("\r\n");
+                    line_start(out, level + 1, "CONT");
+                }
+                for (j, piece) in conc_pieces(part).into_iter().enumerate() {
+                    if j > 0 {
+                        out.push_str("\r\n");
+                        line_start(out, level + 1, "CONC");
+                    }
+                    if piece.is_empty() {
+                        continue;
+                    }
+                    out.push(' ');
+                    // "@#D…@" is a 5.5.1 calendar marker and is written as it is.
+                    if j == 0 && piece.starts_with('@') && !piece.starts_with("@#") {
+                        out.push('@');
+                    }
+                    out.push_str(piece);
+                }
+            }
+        }
+    }
+    out.push_str("\r\n");
+    for c in &node.children {
+        write_node_551(out, c, level + 1);
+    }
+}
+
+/// Writes top-level structures as GEDCOM 5.5.1 text: UTF-8 with a byte order mark,
+/// CRLF line endings, and CONC for long lines, as older apps expect.
+pub fn write_551(roots: &[Node]) -> String {
+    let mut out = String::from("\u{feff}");
+    for node in roots {
+        write_node_551(&mut out, node, 0);
+    }
+    out
+}
+
 /// Writes top-level structures as GEDCOM 7 text, with LF line endings and CONT for line breaks.
 pub fn write(roots: &[Node]) -> String {
     let mut out = String::new();
@@ -388,6 +489,30 @@ mod tests {
     fn keeps_unknown_and_extension_tags() {
         let text = "0 @I1@ INDI\n1 _UID 1234\n2 _SOMETHING deep value\n1 XYZ\n";
         assert_eq!(write(&parse(text).unwrap()), text);
+    }
+
+    #[test]
+    fn gedcom_551_splits_long_lines_with_conc() {
+        let long = "word ".repeat(100);
+        let roots = vec![Node::with_text("NOTE", long.trim())];
+        let text = write_551(&roots);
+        assert!(text.starts_with("\u{feff}0 NOTE "));
+        assert!(text.contains("\r\n1 CONC "));
+        assert!(text.lines().all(|l| l.len() <= 255));
+        // Reading it back gives the same text.
+        assert_eq!(parse(&text).unwrap()[0].text(), Some(long.trim()));
+    }
+
+    #[test]
+    fn gedcom_551_keeps_calendar_markers() {
+        let roots = vec![
+            Node::with_text("DATE", "@#DJULIAN@ 1700"),
+            Node::with_text("NOTE", "@home"),
+        ];
+        assert_eq!(
+            write_551(&roots),
+            "\u{feff}0 DATE @#DJULIAN@ 1700\r\n0 NOTE @@home\r\n"
+        );
     }
 
     #[test]

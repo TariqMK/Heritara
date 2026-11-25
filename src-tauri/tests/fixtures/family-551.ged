@@ -1,0 +1,81 @@
+0 HEAD
+1 SOUR OLDTREE
+2 VERS 3.1
+2 NAME Old Tree Maker
+1 DEST ANY
+1 DATE 4 Jan 2003
+2 TIME 10:15:00
+1 SUBM @SUB1@
+1 SUBN @SN1@
+1 FILE penrose.ged
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+1 LANG English
+1 PLAC
+2 FORM City, County, Country
+0 @SUB1@ SUBM
+1 NAME A. Researcher
+1 EMAI researcher@example.com
+1 LANG English
+0 @SN1@ SUBN
+1 FAMF Penrose
+0 @i-1@ INDI
+1 NAME Arthur /Penrose/
+2 TYPE birth
+1 NAME Art /Penrose/
+2 TYPE nickname
+1 SEX m
+1 BIRT
+2 DATE @#DJULIAN@ 12 Feb 1699/00
+2 PLAC Bristol, Gloucestershire, England
+2 SOUR Parish register of St Mary Redcliffe, bapti
+3 CONC sms 1690-1710
+3 TEXT Arthur son of John Penrose bapt.
+3 QUAY 2
+1 DEAT
+2 DATE abt 1760
+2 AGE <70Y
+1 FAMS @f-1@
+1 ASSO @i-3@
+2 TYPE INDI
+2 RELA Godfather
+1 NOTE @n1@
+1 OBJE
+2 FILE photos/arthur.jpg
+3 FORM jpg
+4 TYPE photo
+2 TITL Portrait of Arthur
+1 RIN 101
+1 AFN 1A2B-3C4
+1 CHAN
+2 DATE 4 Jan 2003
+0 @I2@ INDI
+1 NAME Edith /Clarke/
+2 TYPE married
+1 SEX F
+1 BIRT
+2 DATE INT 1702 (about three years after Arthur)
+1 FAMS @f-1@
+1 RESN privacy
+0 @i-3@ INDI
+1 NAME Thomas /Penrose/
+1 SEX M
+1 BIRT
+2 DATE (in the year of the great frost)
+1 DEAT
+2 AGE CHILD
+1 FAMC @f-1@
+2 PEDI adopted
+0 @f-1@ FAM
+1 HUSB @i-1@
+1 WIFE @I2@
+1 CHIL @i-3@
+1 MARR
+2 DATE BET @#DJULIAN@ 1720 AND 1722
+2 PLAC Bristol, Gloucestershire, England
+0 @n1@ NOTE Arthur was a cooper by trade. His will names
+1 CONC  three children.
+1 CONT The will is kept in the county record office.
+0 TRLR

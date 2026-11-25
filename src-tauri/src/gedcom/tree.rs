@@ -293,6 +293,16 @@ impl Document {
         node::write(&self.roots)
     }
 
+    /// HEAD, the records and TRLR, for the GEDCOM 5.5.1 export.
+    pub(super) fn roots(&self) -> &[Node] {
+        &self.roots
+    }
+
+    /// HEAD, the records and TRLR, for the upgrade step that rewrites older files.
+    pub(super) fn roots_mut(&mut self) -> &mut Vec<Node> {
+        &mut self.roots
+    }
+
     /// The GEDCOM version in the header, for example "7.0" or "5.5.1".
     pub fn version(&self) -> Option<&str> {
         self.roots[0].child("GEDC")?.child_text("VERS")

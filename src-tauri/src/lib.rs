@@ -163,6 +163,17 @@ fn build_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::
         file.insert(&item("save", "Save", "CmdOrCtrl+S")?, 3)?;
         file.insert(&item("save-as", "Save As…", "CmdOrCtrl+Shift+S")?, 4)?;
         file.insert(&PredefinedMenuItem::separator(app)?, 5)?;
+        file.insert(
+            &MenuItem::with_id(
+                app,
+                "export-551",
+                "Export as GEDCOM 5.5.1…",
+                true,
+                None::<&str>,
+            )?,
+            6,
+        )?;
+        file.insert(&PredefinedMenuItem::separator(app)?, 7)?;
     }
     // View menu: switch views and move through the people you have looked at.
     if let Some(view) = submenu("View") {
@@ -273,6 +284,7 @@ pub fn run() {
             session::tree_open,
             session::tree_save,
             session::tree_save_as,
+            session::tree_export_551,
             session::tree_close,
             session::tree_undo,
             session::tree_redo,
@@ -298,7 +310,7 @@ pub fn run() {
             {
                 app.set_menu(build_menu(app.handle())?)?;
                 app.on_menu_event(|app, event| {
-                    const OURS: [&str; 13] = [
+                    const OURS: [&str; 14] = [
                         "view-person",
                         "view-pedigree",
                         "view-tree",
@@ -310,6 +322,7 @@ pub fn run() {
                         "open",
                         "save",
                         "save-as",
+                        "export-551",
                         "undo",
                         "redo",
                     ];

@@ -41,6 +41,25 @@ export interface Snapshot {
   people: Person[];
   families: Family[];
   notice: string | null;
+  /** Set while the tree was converted from an older GEDCOM file and not saved yet. */
+  upgrade?: Upgrade | null;
+}
+
+/** An older GEDCOM file (5.5, 5.5.1) converted to GEDCOM 7 when it was opened. */
+export interface Upgrade {
+  fromVersion: string;
+  /** The original file's name. Heritara never changes that file. */
+  sourceName: string;
+  /** Beside the original, named "<name> (GEDCOM 7).ged". */
+  suggestedPath: string;
+  changes: string[];
+}
+
+/** The name shown in the title bar and dialogs. */
+export function treeName(s: Snapshot): string {
+  if (s.fileName) return s.fileName;
+  if (s.upgrade) return s.upgrade.sourceName;
+  return "Untitled";
 }
 
 export interface PersonEdit {
@@ -162,6 +181,8 @@ export const tree = {
   open: (path: string): Reply => invoke("tree_open", { path }),
   save: (): Reply => invoke("tree_save"),
   saveAs: (path: string): Reply => invoke("tree_save_as", { path }),
+  /** Writes a GEDCOM 5.5.1 copy. Returns what 5.5.1 couldn't hold in a standard field. */
+  export551: (path: string): Promise<string[]> => invoke("tree_export_551", { path }),
   close: (): Reply => invoke("tree_close"),
   undo: (): Reply => invoke("tree_undo"),
   redo: (): Reply => invoke("tree_redo"),

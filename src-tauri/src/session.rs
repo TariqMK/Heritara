@@ -24,6 +24,30 @@ pub struct Session {
     undo: Vec<(Document, u64, &'static str)>,
     redo: Vec<(Document, u64, &'static str)>,
     notice: Option<String>,
+    /// Set while the open tree was converted from an older file and not yet saved.
+    upgrade: Option<Upgrade>,
+}
+
+/// An older GEDCOM file that was converted to GEDCOM 7 when it was opened.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Upgrade {
+    /// The version the file was in, for example "5.5.1".
+    from_version: String,
+    /// The original file's name. That file is never changed.
+    source_name: String,
+    /// Where Save suggests the GEDCOM 7 copy goes: beside the original, with a new name.
+    suggested_path: String,
+    changes: Vec<String>,
+}
+
+/// "Penrose.ged" in the same folder becomes "Penrose (GEDCOM 7).ged".
+pub fn suggested_path(original: &Path) -> PathBuf {
+    let stem = original
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "Family tree".into());
+    original.with_file_name(format!("{stem} (GEDCOM 7).ged"))
 }
 
 /// Set once the user has chosen Save or Don't Save, so closing goes ahead.
@@ -46,6 +70,8 @@ pub struct Snapshot {
     families: Vec<Family>,
     /// A one-time message about the file, for example that it is an older GEDCOM version.
     notice: Option<String>,
+    /// Set when the open tree was converted from an older GEDCOM file and not saved yet.
+    upgrade: Option<Upgrade>,
 }
 
 #[derive(Serialize)]
@@ -79,6 +105,7 @@ impl Session {
             people,
             families,
             notice: self.notice.take(),
+            upgrade: self.upgrade.clone(),
         }
     }
 
@@ -90,6 +117,7 @@ impl Session {
         self.path = path;
         self.undo.clear();
         self.redo.clear();
+        self.upgrade = None;
     }
 
     /// Runs one edit with undo support. `label` names it for the Undo command, like "Add Person".
@@ -135,6 +163,7 @@ impl Session {
         );
         self.path = Some(path);
         self.saved_revision = self.revision;
+        self.upgrade = None;
         Ok(())
     }
 }
@@ -171,15 +200,20 @@ pub fn tree_open(state: State<'_, SessionState>, path: String) -> Reply {
     let path = PathBuf::from(path);
     let started = Instant::now();
     log::info!("Opening {}", path.display());
-    let doc = gedcom::load(&path).map_err(|e| {
+    let opened = gedcom::load(&path).map_err(|e| {
         log::warn!("Open failed for {}: {e}", path.display());
         e.to_string()
     })?;
+    let doc = opened.doc;
     let issues = doc.check();
     log::info!(
         "Opened {}: GEDCOM {}, {} people, {} families, {} issues, in {} ms",
         path.display(),
-        doc.version().unwrap_or("unknown"),
+        opened
+            .upgrade
+            .as_ref()
+            .map(|r| r.from_version.as_str())
+            .unwrap_or("7"),
         doc.people().len(),
         doc.families().len(),
         issues.len(),
@@ -189,14 +223,25 @@ pub fn tree_open(state: State<'_, SessionState>, path: String) -> Reply {
         log::warn!("File issue: {issue}");
     }
     let mut s = lock(&state);
-    let notice = (!doc.is_gedcom7()).then(|| {
-        format!(
-            "This file uses GEDCOM {}. Heritara can show and edit it, but doesn't convert it to GEDCOM 7 yet.",
-            doc.version().unwrap_or("of an unknown version")
-        )
-    });
-    s.replace(doc, Some(path), false);
-    s.notice = notice;
+    match opened.upgrade {
+        None => s.replace(doc, Some(path), false),
+        Some(report) => {
+            for change in &report.changes {
+                log::info!("Converted to GEDCOM 7: {change}");
+            }
+            // No path: Save asks where to put the GEDCOM 7 copy, so the original stays as it was.
+            s.replace(doc, None, false);
+            s.upgrade = Some(Upgrade {
+                from_version: report.from_version,
+                source_name: path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+                suggested_path: suggested_path(&path).to_string_lossy().into_owned(),
+                changes: report.changes,
+            });
+        }
+    }
     Ok(s.snapshot())
 }
 
@@ -216,6 +261,30 @@ pub fn tree_save_as(state: State<'_, SessionState>, path: String) -> Reply {
     let mut s = lock(&state);
     s.save_to(with_ged_extension(Path::new(&path)))?;
     Ok(s.snapshot())
+}
+
+/// Writes a GEDCOM 5.5.1 copy for apps that can't read GEDCOM 7. The open tree, its file
+/// and its unsaved state don't change. Returns what 5.5.1 couldn't hold in a standard field.
+#[tauri::command]
+pub fn tree_export_551(
+    state: State<'_, SessionState>,
+    path: String,
+) -> Result<Vec<String>, String> {
+    let s = lock(&state);
+    let doc = s.doc.as_ref().ok_or("No family tree is open.")?;
+    let path = with_ged_extension(Path::new(&path));
+    if s.path.as_deref() == Some(path.as_path()) {
+        return Err("Choose a different file name. Exporting over the open tree would replace its GEDCOM 7 file.".into());
+    }
+    let notes = gedcom::export_551(doc, &path, crate::VERSION).map_err(|e| {
+        log::error!("Export failed for {}: {e}", path.display());
+        format!("Heritara couldn't export the tree. {e}")
+    })?;
+    log::info!("Exported {} as GEDCOM 5.5.1", path.display());
+    for note in &notes {
+        log::info!("Export note: {note}");
+    }
+    Ok(notes)
 }
 
 #[tauri::command]
@@ -452,6 +521,32 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(new, Relative::New(e) if e.given == "Bea" && e.surname == "Lee"));
+    }
+
+    #[test]
+    fn suggested_path_is_beside_the_original() {
+        assert_eq!(
+            suggested_path(Path::new("/trees/Penrose.GED")),
+            PathBuf::from("/trees/Penrose (GEDCOM 7).ged")
+        );
+    }
+
+    #[test]
+    fn saving_a_converted_tree_clears_the_upgrade() {
+        let dir = std::env::temp_dir().join(format!("heritara-upgrade-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut s = Session::default();
+        s.replace(Document::new("t"), None, false);
+        s.upgrade = Some(Upgrade {
+            from_version: "5.5.1".into(),
+            source_name: "old.ged".into(),
+            suggested_path: String::new(),
+            changes: vec![],
+        });
+        assert!(s.snapshot().upgrade.is_some());
+        s.save_to(dir.join("new.ged")).unwrap();
+        assert!(s.snapshot().upgrade.is_none());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

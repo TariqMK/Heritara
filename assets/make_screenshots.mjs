@@ -1,5 +1,5 @@
 // Takes Heritara's README screenshots from the real interface, in light and dark.
-// Writes assets/screenshots/<view>-light.png and <view>-dark.png (1120 x 720 px, saved at 2x).
+// Writes assets/screenshots/<view>-light.png and <view>-dark.png (1280 x 800 px, saved at 2x).
 // Run from the repo root: npm run screenshots
 // Needs Playwright's Chromium once: npx playwright install chromium
 //
@@ -9,6 +9,7 @@
 // Works on Windows, macOS and Linux. Text uses each system's UI font, as the app does.
 
 import { mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
@@ -19,7 +20,7 @@ const outDir = join(root, "assets", "screenshots");
 
 // Shown in the version label: the newest release, not the development version.
 const VERSION = "1.0.0";
-const SIZE = { width: 1120, height: 720 };
+const SIZE = { width: 1280, height: 800 };
 
 // ---------- Made-up sample family (no real people) ----------
 // [id, given, surname, sex, birth date, birth place, death date, death place]
@@ -228,15 +229,22 @@ const SHOTS = [
   {
     name: "person",
     async setup(page) {
-      await page.getByRole("option", { name: /Eleanor Ashworth/ }).click();
+      await page.getByRole("option", { name: /Ashworth, Eleanor/ }).click();
       await page.getByRole("radio", { name: "Person" }).click();
     },
   },
   {
     name: "pedigree",
     async setup(page) {
-      await page.getByRole("option", { name: /Eleanor Ashworth/ }).click();
+      await page.getByRole("option", { name: /Ashworth, Eleanor/ }).click();
       await page.getByRole("radio", { name: "Pedigree" }).click();
+    },
+  },
+  {
+    name: "tree",
+    async setup(page) {
+      await page.getByRole("option", { name: /Ashworth, Eleanor/ }).click();
+      await page.getByRole("radio", { name: "Tree" }).click();
     },
   },
 ];
@@ -262,9 +270,17 @@ try {
     await context.addInitScript(installMockIpc, { snap: snapshot(), version: VERSION });
     const page = await context.newPage();
     page.on("pageerror", (e) => console.error(`Window error: ${e.message}`));
+    page.on("console", (m) => m.type() === "error" && console.error(`Console: ${m.text()}`));
     await page.goto(url, { waitUntil: "networkidle" });
     for (const shot of SHOTS) {
-      await shot.setup(page);
+      try {
+        await shot.setup(page);
+      } catch (e) {
+        const debug = join(tmpdir(), `heritara-screenshot-failed-${shot.name}.png`);
+        await page.screenshot({ path: debug });
+        console.error(`"${shot.name}" failed. The window at that moment: ${debug}`);
+        throw e;
+      }
       await page.waitForTimeout(400);
       const file = join(outDir, `${shot.name}-${theme}.png`);
       await page.screenshot({ path: file });

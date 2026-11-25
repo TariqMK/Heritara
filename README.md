@@ -4,6 +4,11 @@ Build your family tree on your own computer and keep it in a standard file that 
 
 **Contents:** [What it does](#what-it-does) · [Privacy](#privacy) · [Download](#download) · [How to use](#how-to-use) · [Report a problem](#report-a-problem) · [For developers](#for-developers) · [Licence](#licence)
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/tree-dark.png">
+  <img src="assets/screenshots/tree-light.png" alt="Heritara with the Tree view open: the people list on the left and a five-generation family chart, oldest generation at the top" width="840">
+</picture>
+
 > [!NOTE]
 > Heritara is in early development. You can build, open and save a family tree, see your whole family on one chart and explore anyone's ancestors today. Photos and documents, sources, the descendants view, the timeline and printing are coming next.
 
@@ -13,6 +18,11 @@ Heritara is a desktop app for Windows, macOS and Linux. It helps you record your
 
 ### Your family, connected
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/person-dark.png">
+  <img src="assets/screenshots/person-light.png" alt="The Person view for Eleanor Ashworth: her parents, partner and children as cards above her name and birth details" width="840">
+</picture>
+
 Add people with their names, sex, and birth and death dates and places. Each person shows their parents, partners and children together, so you see their close family at a glance. Select anyone to go straight to them.
 
 ### See your whole family
@@ -20,6 +30,11 @@ Add people with their names, sex, and birth and death dates and places. Each per
 The Tree view shows everyone in your file on one chart. The oldest generation is at the top, and each generation below it is one row. Partners sit side by side, and their children are below them. Zoom out to see everything, or zoom in to read names and years.
 
 ### See anyone's ancestors
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/pedigree-dark.png">
+  <img src="assets/screenshots/pedigree-light.png" alt="The Pedigree view for Eleanor Ashworth: her parents, grandparents and great-grandparents in columns to the right" width="840">
+</picture>
 
 The Pedigree view puts one person on the left and their parents, grandparents and great-grandparents in columns to the right, up to six generations. Select any ancestor to move the chart to them. A big tree never gets messy, because the chart always shows one person's line at a time.
 
@@ -206,6 +221,18 @@ The script writes the icon files in `assets/icon/`, `src-tauri/icons/` and `stat
 > If you change the colours in `src/routes/+layout.svelte`, copy the new values into `assets/brand.json` first.
 
 The GitHub social preview is a repository setting. To change it, open **Settings**, then under **General** go to **Social preview**, select **Edit** > **Upload an image** and choose `assets/social-card.png`.
+
+</details>
+
+<details>
+<summary><strong>Update the screenshots</strong></summary>
+
+The README screenshots come from the real window with a made-up family. They don't use your files or settings.
+
+1. The first time only, install the browser the script uses: `npx playwright install chromium`
+2. Run `npm run screenshots` from the project folder.
+
+The script writes the Person, Pedigree and Tree views in light and dark to `assets/screenshots/`. To change the sample family or the views, edit `assets/make_screenshots.mjs`.
 
 </details>
 

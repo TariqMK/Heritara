@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Heritara app icon master: two parents joined by a line, one line down to their child. -->
+  <rect x="104" y="104" width="816" height="816" rx="182" fill="#1A1A1D" stroke="#2E2E33" stroke-width="8"/>
+  <g transform="translate(0 12)" fill="#EDEDF0">
+    <path d="M352 300V500H672V300M512 500V700" fill="none" stroke="#EDEDF0" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="352" cy="300" r="72"/>
+    <circle cx="672" cy="300" r="72"/>
+    <circle cx="512" cy="700" r="72"/>
+  </g>
+</svg>

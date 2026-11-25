@@ -12,7 +12,8 @@
     "tauri": "tauri",
     "test": "vitest run",
     "format": "prettier --write .",
-    "lint": "prettier --check . && npm run check"
+    "lint": "prettier --check . && npm run check",
+    "screenshots": "node assets/make_screenshots.mjs"
   },
   "license": "GPL-3.0-only",
   "dependencies": {

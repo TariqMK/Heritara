@@ -1,0 +1,38 @@
+{
+  "name": "Heritara",
+  "tagline": "Your family tree. Your file. Offline.",
+  "subline": "Windows · macOS · Linux",
+  "subtitle": "v1.0.0 · November 2026",
+  "icon": "icon/heritara.svg",
+  "fonts": {
+    "ui": [
+      ".AppleSystemUIFont",
+      "Segoe UI Variable Display",
+      "Segoe UI",
+      "Ubuntu",
+      "Cantarell",
+      "Noto Sans"
+    ],
+    "mono": ["SF Mono", "Cascadia Mono", "Consolas", "Menlo", "DejaVu Sans Mono"]
+  },
+  "accent": "#2F5D8A",
+  "semantic": { "error": "#A3362B" },
+  "themes": {
+    "dark": {
+      "bg": "#111113",
+      "surface": "#1A1A1D",
+      "border": "#2E2E33",
+      "text": "#EDEDF0",
+      "text_secondary": "#A0A0A8",
+      "text_muted": "#A0A0A8"
+    },
+    "light": {
+      "bg": "#F7F7F8",
+      "surface": "#FFFFFF",
+      "border": "#E4E4E7",
+      "text": "#18181B",
+      "text_secondary": "#63636B",
+      "text_muted": "#63636B"
+    }
+  }
+}

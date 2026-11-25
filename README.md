@@ -1,6 +1,4 @@
-# Heritara
-
-**Your family's story, in a file you own.**
+![Heritara. Your family tree. Your file. Offline.](assets/banner.png)
 
 Build your family tree on your own computer and keep it in a standard file that any genealogy app can open. Works offline. Sends no data.
 
@@ -189,6 +187,25 @@ Heritara is built with [Tauri 2](https://tauri.app/) (Rust) and [SvelteKit](http
 3. Rust tests: `cd src-tauri && cargo test`
 
 To fix formatting, run `npm run format` and `cargo fmt` (in `src-tauri/`).
+
+</details>
+
+<details>
+<summary><strong>Update the icon and brand images</strong></summary>
+
+The icon, banner, social card and brand board are made by one script. Don't edit the images by hand.
+
+You need [uv](https://docs.astral.sh/uv/). It fetches PySide6 the first time the script runs.
+
+1. Change the icon in `assets/icon/heritara.svg`, or the name, tagline or colours in `assets/brand.json`.
+2. Run `uv run assets/make_assets.py` from the project folder.
+
+The script writes the icon files in `assets/icon/`, `src-tauri/icons/` and `static/favicon.png`, and `assets/banner.png`, `assets/social-card.png` and `assets/brand-board.png`.
+
+> [!NOTE]
+> If you change the colours in `src/routes/+layout.svelte`, copy the new values into `assets/brand.json` first.
+
+The GitHub social preview is a repository setting. To change it, open **Settings**, then under **General** go to **Social preview**, select **Edit** > **Upload an image** and choose `assets/social-card.png`.
 
 </details>
 

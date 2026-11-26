@@ -9,9 +9,6 @@ Build your family tree on your own computer and keep it in a standard file other
   <img src="assets/screenshots/tree-light.png" alt="Heritara with the Tree view open: the people list on the left and a five-generation family chart, oldest generation at the top" width="840">
 </picture>
 
-> [!NOTE]
-> Heritara is in early development. You can build, open and save a family tree, see your whole family on one chart and explore anyone's ancestors today. Photos and documents, sources, the descendants view, the timeline and printing are coming next.
-
 ## What it does
 
 Heritara is a desktop app for Windows, macOS and Linux. It helps you record your family and see how everyone is connected. Your tree is saved as a GEDCOM 7 file, the standard format for family trees, so you are never locked in.

@@ -178,6 +178,233 @@ pub fn with_ged_extension(path: &Path) -> PathBuf {
 
 type Reply = Result<Snapshot, String>;
 
+/// What the window can ask of the open tree. Each Tauri command below and the `--check`
+/// mode (see `dispatch`) call these, so both run the same code.
+impl Session {
+    pub fn new_tree(&mut self) -> Snapshot {
+        self.replace(Document::new(crate::VERSION), None, false);
+        log::info!("New tree");
+        self.snapshot()
+    }
+
+    pub fn open(&mut self, path: PathBuf) -> Reply {
+        let started = Instant::now();
+        log::info!("Opening {}", path.display());
+        let opened = gedcom::load(&path).map_err(|e| {
+            log::warn!("Open failed for {}: {e}", path.display());
+            e.to_string()
+        })?;
+        let doc = opened.doc;
+        let issues = doc.check();
+        log::info!(
+            "Opened {}: GEDCOM {}, {} people, {} families, {} issues, in {} ms",
+            path.display(),
+            opened
+                .upgrade
+                .as_ref()
+                .map(|r| r.from_version.as_str())
+                .unwrap_or("7"),
+            doc.people().len(),
+            doc.families().len(),
+            issues.len(),
+            started.elapsed().as_millis()
+        );
+        for issue in &issues {
+            log::warn!("File issue: {issue}");
+        }
+        match opened.upgrade {
+            None => self.replace(doc, Some(path), false),
+            Some(report) => {
+                for change in &report.changes {
+                    log::info!("Converted to GEDCOM 7: {change}");
+                }
+                // No path: Save asks where to put the GEDCOM 7 copy, so the original stays as it was.
+                self.replace(doc, None, false);
+                self.upgrade = Some(Upgrade {
+                    from_version: report.from_version,
+                    source_name: path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                    suggested_path: suggested_path(&path).to_string_lossy().into_owned(),
+                    changes: report.changes,
+                });
+            }
+        }
+        Ok(self.snapshot())
+    }
+
+    pub fn save(&mut self) -> Reply {
+        let path = self
+            .path
+            .clone()
+            .ok_or("Choose where to save the tree first.")?;
+        self.save_to(path)?;
+        Ok(self.snapshot())
+    }
+
+    pub fn save_as(&mut self, path: &Path) -> Reply {
+        self.save_to(with_ged_extension(path))?;
+        Ok(self.snapshot())
+    }
+
+    /// Writes a GEDCOM 5.5.1 copy for apps that can't read GEDCOM 7. The open tree, its file
+    /// and its unsaved state don't change. Returns what 5.5.1 couldn't hold in a standard field.
+    pub fn export_551(&self, path: &Path) -> Result<Vec<String>, String> {
+        let doc = self.doc.as_ref().ok_or("No family tree is open.")?;
+        let path = with_ged_extension(path);
+        if self.path.as_deref() == Some(path.as_path()) {
+            return Err("Choose a different file name. Exporting over the open tree would replace its GEDCOM 7 file.".into());
+        }
+        let notes = gedcom::export_551(doc, &path, crate::VERSION).map_err(|e| {
+            log::error!("Export failed for {}: {e}", path.display());
+            format!("Heritara couldn't export the tree. {e}")
+        })?;
+        log::info!("Exported {} as GEDCOM 5.5.1", path.display());
+        for note in &notes {
+            log::info!("Export note: {note}");
+        }
+        Ok(notes)
+    }
+
+    pub fn close(&mut self) -> Snapshot {
+        *self = Session::default();
+        log::info!("Tree closed");
+        self.snapshot()
+    }
+
+    pub fn undo_edit(&mut self) -> Reply {
+        let (doc, rev, label) = self.undo.pop().ok_or("Nothing to undo.")?;
+        let current = self.doc.replace(doc).expect("a tree is open");
+        self.redo.push((current, self.revision, label));
+        self.revision = rev;
+        log::info!("Undo: {label}");
+        Ok(self.snapshot())
+    }
+
+    pub fn redo_edit(&mut self) -> Reply {
+        let (doc, rev, label) = self.redo.pop().ok_or("Nothing to redo.")?;
+        let current = self.doc.replace(doc).expect("a tree is open");
+        self.undo.push((current, self.revision, label));
+        self.revision = rev;
+        log::info!("Redo: {label}");
+        Ok(self.snapshot())
+    }
+
+    pub fn add_person(&mut self, edit: &PersonEdit) -> Result<Added, String> {
+        let id = self.edit("Add Person", |d| Ok(d.add_person(edit)))?;
+        Ok(Added {
+            snapshot: self.snapshot(),
+            id,
+        })
+    }
+
+    pub fn update_person(&mut self, id: &str, edit: &PersonEdit) -> Reply {
+        // Skip edits that change nothing, so tabbing through fields doesn't fill the undo list.
+        let unchanged = self.doc.as_ref().is_some_and(|d| {
+            let mut copy = d.clone();
+            copy.update_person(id, edit).is_ok() && &copy == d
+        });
+        if !unchanged {
+            self.edit("Edit Person", |d| d.update_person(id, edit))?;
+        }
+        Ok(self.snapshot())
+    }
+
+    pub fn remove_person(&mut self, id: &str) -> Reply {
+        self.edit("Delete Person", |d| d.remove_person(id))?;
+        Ok(self.snapshot())
+    }
+
+    pub fn link_parent(&mut self, child: &str, parent: &Relative) -> Reply {
+        self.edit("Add Parent", |d| {
+            let parent = resolve(d, parent);
+            d.add_parent(child, &parent)
+        })?;
+        Ok(self.snapshot())
+    }
+
+    pub fn link_partner(&mut self, person: &str, partner: &Relative) -> Reply {
+        self.edit("Add Partner", |d| {
+            let partner = resolve(d, partner);
+            d.add_partner_of(person, &partner)
+        })?;
+        Ok(self.snapshot())
+    }
+
+    pub fn link_child(&mut self, parent: &str, child: &Relative, family: Option<&str>) -> Reply {
+        self.edit("Add Child", |d| {
+            let child = resolve(d, child);
+            d.add_child_of(parent, &child, family)
+        })?;
+        Ok(self.snapshot())
+    }
+
+    pub fn unlink(&mut self, family: &str, person: &str) -> Reply {
+        self.edit("Remove Relationship", |d| d.unlink(family, person))?;
+        Ok(self.snapshot())
+    }
+
+    pub fn set_marriage(&mut self, family: &str, event: &Event) -> Reply {
+        let unchanged = self.doc.as_ref().is_some_and(|d| {
+            let mut copy = d.clone();
+            copy.set_marriage(family, event).is_ok() && &copy == d
+        });
+        if !unchanged {
+            self.edit("Edit Marriage", |d| d.set_marriage(family, event))?;
+        }
+        Ok(self.snapshot())
+    }
+}
+
+/// Runs one window command by its Tauri name, with the arguments the window sends
+/// (camelCase JSON). Used by the `--check` mode, which drives the app without a window.
+pub fn dispatch(
+    s: &mut Session,
+    command: &str,
+    args: &serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    use serde::de::DeserializeOwned;
+    fn arg<T: DeserializeOwned>(args: &serde_json::Value, name: &str) -> Result<T, String> {
+        serde_json::from_value(args.get(name).cloned().unwrap_or(serde_json::Value::Null))
+            .map_err(|e| format!("Argument {name}: {e}"))
+    }
+    fn json<T: Serialize>(r: Result<T, String>) -> Result<serde_json::Value, String> {
+        r.and_then(|v| serde_json::to_value(v).map_err(|e| e.to_string()))
+    }
+    match command {
+        "tree_state" => json(Ok(s.snapshot())),
+        "tree_new" => json(Ok(s.new_tree())),
+        "tree_open" => json(s.open(arg::<PathBuf>(args, "path")?)),
+        "tree_save" => json(s.save()),
+        "tree_save_as" => json(s.save_as(&arg::<PathBuf>(args, "path")?)),
+        "tree_export_551" => json(s.export_551(&arg::<PathBuf>(args, "path")?)),
+        "tree_close" => json(Ok(s.close())),
+        "tree_undo" => json(s.undo_edit()),
+        "tree_redo" => json(s.redo_edit()),
+        "person_add" => json(s.add_person(&arg(args, "edit")?)),
+        "person_update" => json(s.update_person(&arg::<String>(args, "id")?, &arg(args, "edit")?)),
+        "person_remove" => json(s.remove_person(&arg::<String>(args, "id")?)),
+        "link_parent" => json(s.link_parent(&arg::<String>(args, "child")?, &arg(args, "parent")?)),
+        "link_partner" => {
+            json(s.link_partner(&arg::<String>(args, "person")?, &arg(args, "partner")?))
+        }
+        "link_child" => json(s.link_child(
+            &arg::<String>(args, "parent")?,
+            &arg(args, "child")?,
+            arg::<Option<String>>(args, "family")?.as_deref(),
+        )),
+        "unlink" => json(s.unlink(
+            &arg::<String>(args, "family")?,
+            &arg::<String>(args, "person")?,
+        )),
+        "family_set_marriage" => {
+            json(s.set_marriage(&arg::<String>(args, "family")?, &arg(args, "event")?))
+        }
+        other => Err(format!("Unknown command: {other}")),
+    }
+}
+
 fn lock<'a>(state: &'a State<'_, SessionState>) -> std::sync::MutexGuard<'a, Session> {
     state.lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -189,165 +416,60 @@ pub fn tree_state(state: State<'_, SessionState>) -> Snapshot {
 
 #[tauri::command]
 pub fn tree_new(state: State<'_, SessionState>) -> Snapshot {
-    let mut s = lock(&state);
-    s.replace(Document::new(crate::VERSION), None, false);
-    log::info!("New tree");
-    s.snapshot()
+    lock(&state).new_tree()
 }
 
 #[tauri::command]
 pub fn tree_open(state: State<'_, SessionState>, path: String) -> Reply {
-    let path = PathBuf::from(path);
-    let started = Instant::now();
-    log::info!("Opening {}", path.display());
-    let opened = gedcom::load(&path).map_err(|e| {
-        log::warn!("Open failed for {}: {e}", path.display());
-        e.to_string()
-    })?;
-    let doc = opened.doc;
-    let issues = doc.check();
-    log::info!(
-        "Opened {}: GEDCOM {}, {} people, {} families, {} issues, in {} ms",
-        path.display(),
-        opened
-            .upgrade
-            .as_ref()
-            .map(|r| r.from_version.as_str())
-            .unwrap_or("7"),
-        doc.people().len(),
-        doc.families().len(),
-        issues.len(),
-        started.elapsed().as_millis()
-    );
-    for issue in &issues {
-        log::warn!("File issue: {issue}");
-    }
-    let mut s = lock(&state);
-    match opened.upgrade {
-        None => s.replace(doc, Some(path), false),
-        Some(report) => {
-            for change in &report.changes {
-                log::info!("Converted to GEDCOM 7: {change}");
-            }
-            // No path: Save asks where to put the GEDCOM 7 copy, so the original stays as it was.
-            s.replace(doc, None, false);
-            s.upgrade = Some(Upgrade {
-                from_version: report.from_version,
-                source_name: path
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_default(),
-                suggested_path: suggested_path(&path).to_string_lossy().into_owned(),
-                changes: report.changes,
-            });
-        }
-    }
-    Ok(s.snapshot())
+    lock(&state).open(PathBuf::from(path))
 }
 
 #[tauri::command]
 pub fn tree_save(state: State<'_, SessionState>) -> Reply {
-    let mut s = lock(&state);
-    let path = s
-        .path
-        .clone()
-        .ok_or("Choose where to save the tree first.")?;
-    s.save_to(path)?;
-    Ok(s.snapshot())
+    lock(&state).save()
 }
 
 #[tauri::command]
 pub fn tree_save_as(state: State<'_, SessionState>, path: String) -> Reply {
-    let mut s = lock(&state);
-    s.save_to(with_ged_extension(Path::new(&path)))?;
-    Ok(s.snapshot())
+    lock(&state).save_as(Path::new(&path))
 }
 
-/// Writes a GEDCOM 5.5.1 copy for apps that can't read GEDCOM 7. The open tree, its file
-/// and its unsaved state don't change. Returns what 5.5.1 couldn't hold in a standard field.
 #[tauri::command]
 pub fn tree_export_551(
     state: State<'_, SessionState>,
     path: String,
 ) -> Result<Vec<String>, String> {
-    let s = lock(&state);
-    let doc = s.doc.as_ref().ok_or("No family tree is open.")?;
-    let path = with_ged_extension(Path::new(&path));
-    if s.path.as_deref() == Some(path.as_path()) {
-        return Err("Choose a different file name. Exporting over the open tree would replace its GEDCOM 7 file.".into());
-    }
-    let notes = gedcom::export_551(doc, &path, crate::VERSION).map_err(|e| {
-        log::error!("Export failed for {}: {e}", path.display());
-        format!("Heritara couldn't export the tree. {e}")
-    })?;
-    log::info!("Exported {} as GEDCOM 5.5.1", path.display());
-    for note in &notes {
-        log::info!("Export note: {note}");
-    }
-    Ok(notes)
+    lock(&state).export_551(Path::new(&path))
 }
 
 #[tauri::command]
 pub fn tree_close(state: State<'_, SessionState>) -> Snapshot {
-    let mut s = lock(&state);
-    *s = Session::default();
-    log::info!("Tree closed");
-    s.snapshot()
+    lock(&state).close()
 }
 
 #[tauri::command]
 pub fn tree_undo(state: State<'_, SessionState>) -> Reply {
-    let mut s = lock(&state);
-    let (doc, rev, label) = s.undo.pop().ok_or("Nothing to undo.")?;
-    let current = s.doc.replace(doc).expect("a tree is open");
-    let current_rev = s.revision;
-    s.redo.push((current, current_rev, label));
-    s.revision = rev;
-    log::info!("Undo: {label}");
-    Ok(s.snapshot())
+    lock(&state).undo_edit()
 }
 
 #[tauri::command]
 pub fn tree_redo(state: State<'_, SessionState>) -> Reply {
-    let mut s = lock(&state);
-    let (doc, rev, label) = s.redo.pop().ok_or("Nothing to redo.")?;
-    let current = s.doc.replace(doc).expect("a tree is open");
-    let current_rev = s.revision;
-    s.undo.push((current, current_rev, label));
-    s.revision = rev;
-    log::info!("Redo: {label}");
-    Ok(s.snapshot())
+    lock(&state).redo_edit()
 }
 
 #[tauri::command]
 pub fn person_add(state: State<'_, SessionState>, edit: PersonEdit) -> Result<Added, String> {
-    let mut s = lock(&state);
-    let id = s.edit("Add Person", |d| Ok(d.add_person(&edit)))?;
-    Ok(Added {
-        snapshot: s.snapshot(),
-        id,
-    })
+    lock(&state).add_person(&edit)
 }
 
 #[tauri::command]
 pub fn person_update(state: State<'_, SessionState>, id: String, edit: PersonEdit) -> Reply {
-    let mut s = lock(&state);
-    // Skip edits that change nothing, so tabbing through fields doesn't fill the undo list.
-    let unchanged = s.doc.as_ref().is_some_and(|d| {
-        let mut copy = d.clone();
-        copy.update_person(&id, &edit).is_ok() && &copy == d
-    });
-    if !unchanged {
-        s.edit("Edit Person", |d| d.update_person(&id, &edit))?;
-    }
-    Ok(s.snapshot())
+    lock(&state).update_person(&id, &edit)
 }
 
 #[tauri::command]
 pub fn person_remove(state: State<'_, SessionState>, id: String) -> Reply {
-    let mut s = lock(&state);
-    s.edit("Delete Person", |d| d.remove_person(&id))?;
-    Ok(s.snapshot())
+    lock(&state).remove_person(&id)
 }
 
 /// A relative to link: someone already in the tree, or a new person to add first.
@@ -368,22 +490,12 @@ fn resolve(doc: &mut Document, relative: &Relative) -> String {
 
 #[tauri::command]
 pub fn link_parent(state: State<'_, SessionState>, child: String, parent: Relative) -> Reply {
-    let mut s = lock(&state);
-    s.edit("Add Parent", |d| {
-        let parent = resolve(d, &parent);
-        d.add_parent(&child, &parent)
-    })?;
-    Ok(s.snapshot())
+    lock(&state).link_parent(&child, &parent)
 }
 
 #[tauri::command]
 pub fn link_partner(state: State<'_, SessionState>, person: String, partner: Relative) -> Reply {
-    let mut s = lock(&state);
-    s.edit("Add Partner", |d| {
-        let partner = resolve(d, &partner);
-        d.add_partner_of(&person, &partner)
-    })?;
-    Ok(s.snapshot())
+    lock(&state).link_partner(&person, &partner)
 }
 
 #[tauri::command]
@@ -393,32 +505,17 @@ pub fn link_child(
     child: Relative,
     family: Option<String>,
 ) -> Reply {
-    let mut s = lock(&state);
-    s.edit("Add Child", |d| {
-        let child = resolve(d, &child);
-        d.add_child_of(&parent, &child, family.as_deref())
-    })?;
-    Ok(s.snapshot())
+    lock(&state).link_child(&parent, &child, family.as_deref())
 }
 
 #[tauri::command]
 pub fn unlink(state: State<'_, SessionState>, family: String, person: String) -> Reply {
-    let mut s = lock(&state);
-    s.edit("Remove Relationship", |d| d.unlink(&family, &person))?;
-    Ok(s.snapshot())
+    lock(&state).unlink(&family, &person)
 }
 
 #[tauri::command]
 pub fn family_set_marriage(state: State<'_, SessionState>, family: String, event: Event) -> Reply {
-    let mut s = lock(&state);
-    let unchanged = s.doc.as_ref().is_some_and(|d| {
-        let mut copy = d.clone();
-        copy.set_marriage(&family, &event).is_ok() && &copy == d
-    });
-    if !unchanged {
-        s.edit("Edit Marriage", |d| d.set_marriage(&family, &event))?;
-    }
-    Ok(s.snapshot())
+    lock(&state).set_marriage(&family, &event)
 }
 
 /// Called after the user chose Save or Don't Save in the unsaved-changes dialog.

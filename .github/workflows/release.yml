@@ -1,4 +1,5 @@
-# Builds Heritara for Windows, macOS (Apple Silicon) and Linux, then creates a GitHub release.
+# Builds Heritara for Windows, macOS (Apple Silicon) and Linux, starts each build once with --self-test,
+# then creates a GitHub release.
 # Run it by hand from the Actions tab. main makes a normal release; any other branch makes a test build.
 name: Release
 
@@ -132,6 +133,31 @@ jobs:
           else
             npx tauri build --no-bundle
           fi
+
+      # Starts the real build: the interface must mount, and the icon, web files and GEDCOM code must work.
+      # The last line must be "Heritara vX.Y.Z". A windowed .exe has no console, so Windows checks the exit code only.
+      - name: Self-test (macOS, Linux)
+        if: runner.os != 'Windows'
+        timeout-minutes: 5
+        run: |
+          OUT=src-tauri/target/release
+          if [ "$RUNNER_OS" = macOS ]; then
+            output=$("$OUT/bundle/macos/$APP_NAME.app/Contents/MacOS/$APP_NAME" --self-test)
+          else
+            # No display on the runner: give the hidden window a virtual one.
+            command -v xvfb-run >/dev/null || sudo apt-get install -y xvfb
+            output=$(xvfb-run -a "$OUT/$APP_NAME" --self-test)
+          fi
+          echo "$output"
+          [ "$(tail -n 1 <<< "$output")" = "$APP_NAME $TAG" ] || { echo "::error::Expected '$APP_NAME $TAG'"; exit 1; }
+
+      - name: Self-test (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $p = Start-Process "src-tauri/target/release/$env:APP_NAME.exe" -ArgumentList '--self-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Self-test failed with exit code $($p.ExitCode)" }
 
       - name: Check and package the build
         run: |

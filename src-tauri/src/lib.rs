@@ -2,6 +2,7 @@
 //! opens the main window, and offers the commands the interface calls.
 
 mod applog;
+mod checks;
 mod data_dir;
 pub mod gedcom;
 mod session;
@@ -230,13 +231,25 @@ fn build_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let started = Instant::now();
-    let data = data_dir::data_dir();
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--check") {
+        std::process::exit(checks::check_mode());
+    }
+    // --self-test builds the window hidden, checks the build and exits. It uses a temporary
+    // folder, so nothing is written beside the app.
+    let self_test = args.iter().any(|a| a == "--self-test");
+    let data = if self_test {
+        std::env::temp_dir().join(format!("heritara-self-test-{}", std::process::id()))
+    } else {
+        data_dir::data_dir()
+    };
     let data_dir_error = data_dir::ensure_writable(&data)
         .err()
         .map(|e| e.to_string());
-    if data_dir_error.is_none() {
+    if data_dir_error.is_none() && !self_test {
         applog::init(&data);
     }
+    let test_dir = data.clone();
 
     let version = VERSION.to_string();
     let kind = build_kind(&version);
@@ -278,6 +291,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info,
             log_from_ui,
+            self_test_report,
             flush_log,
             session::tree_state,
             session::tree_new,
@@ -339,12 +353,16 @@ pub fn run() {
                 });
             }
 
-            let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+            let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title(APP_NAME)
                 .inner_size(1200.0, 780.0)
                 .min_inner_size(720.0, 480.0)
+                .visible(!self_test)
                 // Keep web storage out of the system's app-data folders: settings live in Heritara-data.
                 .incognito(true);
+            if self_test {
+                builder = self_test_hooks(builder, test_dir.clone());
+            }
             #[cfg(not(target_os = "macos"))]
             let builder = builder.data_directory(data.join("WebView"));
             let window = builder.build()?;
@@ -375,6 +393,66 @@ pub fn run() {
         }
         _ => {}
     });
+}
+
+/// The self-test's temporary folder, set only during `--self-test`.
+static SELF_TEST_DIR: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+static SELF_TEST_DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Ends the self-test: prints any problems and the version, removes the temporary folder, exits.
+fn finish_self_test(problems: Vec<String>) -> ! {
+    if let Some(dir) = SELF_TEST_DIR.get() {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    for p in &problems {
+        checks::say(&format!("Self-test failed: {p}"));
+    }
+    checks::say(&format!("{APP_NAME} v{VERSION}"));
+    std::process::exit(if problems.is_empty() { 0 } else { 1 });
+}
+
+/// Sent by the window during `--self-test`, once its interface has mounted (or not).
+/// Runs the build and file checks and ends the self-test. Does nothing in a normal run.
+#[tauri::command]
+fn self_test_report(app: tauri::AppHandle, mounted: bool) {
+    let Some(dir) = SELF_TEST_DIR.get() else {
+        return;
+    };
+    if SELF_TEST_DONE.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let mut problems = Vec::new();
+    if !mounted {
+        problems.push("the window's interface didn't start".into());
+    }
+    problems.extend(checks::app_checks(&app));
+    problems.extend(checks::file_checks(dir));
+    finish_self_test(problems);
+}
+
+/// Hooks for `--self-test`: when the hidden window has loaded its page, asks it whether the
+/// interface mounted (it reports through `self_test_report`). Fails if that takes over 60 s.
+fn self_test_hooks<'a, R: tauri::Runtime, M: Manager<R>>(
+    builder: WebviewWindowBuilder<'a, R, M>,
+    dir: std::path::PathBuf,
+) -> WebviewWindowBuilder<'a, R, M> {
+    let _ = SELF_TEST_DIR.set(dir);
+    std::thread::spawn(|| {
+        std::thread::sleep(std::time::Duration::from_secs(60));
+        if !SELF_TEST_DONE.swap(true, Ordering::SeqCst) {
+            finish_self_test(vec!["the window didn't report back within 60 s".into()]);
+        }
+    });
+    builder.on_page_load(|window, payload| {
+        if payload.event() != tauri::webview::PageLoadEvent::Finished {
+            return;
+        }
+        // Wait up to 20 s for the main layout, then report.
+        let _ = window.eval(
+            "(function(){var n=0;var t=setInterval(function(){var ok=!!document.querySelector('.shell');\
+             if(ok||++n>=200){clearInterval(t);window.__TAURI_INTERNALS__.invoke('self_test_report',{mounted:ok});}},100);})();",
+        );
+    })
 }
 
 /// True when the tree has unsaved changes and the user hasn't answered the dialog yet.

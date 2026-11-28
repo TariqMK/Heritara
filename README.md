@@ -228,6 +228,19 @@ To fix formatting, run `npm run format` and `cargo fmt` (in `src-tauri/`).
 </details>
 
 <details>
+<summary><strong>Check a build</strong></summary>
+
+Every build has two built-in checks. Neither one goes online or writes beside the app.
+
+1. Self-test: run `Heritara --self-test` (on macOS, `Heritara.app/Contents/MacOS/Heritara --self-test`). The app starts with a hidden window, checks its interface, icon and GEDCOM code, then prints `Heritara vX.Y.Z` and exits with code 0. If something is missing, it prints what failed and exits with code 1.
+2. End-to-end check: run `python3 scripts/check_e2e.py --app <path to the Heritara executable>`. The script drives the app's own commands on a made-up family in a new temporary folder: open an older GEDCOM file, edit, undo, save, reopen and export to GEDCOM 5.5.1. It checks the files on disk after each step and ends with `RESULT: PASS` or `RESULT: FAIL`. It needs Python 3 and nothing else.
+
+> [!NOTE]
+> The self-test needs a display. On a Linux machine without one, run it with `xvfb-run`.
+
+</details>
+
+<details>
 <summary><strong>Update the icon and brand images</strong></summary>
 
 The icon, banner, social card and brand board are made by one script. Don't edit the images by hand.
@@ -272,7 +285,7 @@ Releases are built by GitHub Actions. Nothing is committed to any branch during 
 5. Select which part of the version goes up: **patch** (1.2.3 → 1.2.4), **minor** (1.2.3 → 1.3.0) or **major** (1.2.3 → 2.0.0).
 6. Select **Run workflow**.
 
-The workflow runs the tests first. It then builds Windows x64, macOS Apple Silicon and Linux x64 versions. When all builds succeed, it tags the built commit and creates the release with the three files attached.
+The workflow runs the tests first. It then builds Windows x64, macOS Apple Silicon and Linux x64 versions and runs the self-test on each build. When all builds succeed, it tags the built commit and creates the release with the three files attached.
 
 The version is worked out from the highest existing `vX.Y.Z` tag or release, drafts included. The source always says `0.0.0-dev`; the workflow writes the real version into `src-tauri/Cargo.toml` on the build machine only.
 

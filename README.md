@@ -177,7 +177,7 @@ The image shows names and years only. It doesn't show the selection or the **Add
 ### Share with an app that can't open GEDCOM 7
 
 1. Open your tree.
-2. Select **Export…** at the top of the window. On macOS, you can also select **File > Export as GEDCOM 5.5.1…**.
+2. Select **Export GEDCOM…** at the top of the window. On macOS, you can also select **File > Export as GEDCOM 5.5.1…**.
 3. Choose a name and a folder. Heritara suggests a name like `Smith (GEDCOM 5.5.1).ged`.
 4. Import that file into the other app.
 

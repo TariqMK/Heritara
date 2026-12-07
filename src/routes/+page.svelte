@@ -723,7 +723,7 @@
           title="Export as GEDCOM 5.5.1, for genealogy apps that can't open GEDCOM 7 yet"
           onclick={exportTree}
         >
-          Export…
+          Export GEDCOM…
         </button>
       {/if}
       <button

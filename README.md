@@ -24,7 +24,7 @@ Add people with their names, sex, and birth and death dates and places. Each per
 
 ### See your whole family
 
-The Tree view shows everyone in your file on one chart. The oldest generation is at the top, and each generation below it is one row. Partners sit side by side, and their children are below them. Zoom out to see everything, or zoom in to read names and years.
+The Tree view shows everyone in your file on one chart. The oldest generation is at the top, and each generation below it is one row. Partners sit side by side, and their children are centred below them. When a marriage joins two families, the partner's family is placed beside the couple. Each family's line to its children is drawn at its own height, so lines from different families never run together. Point at a person to highlight the lines up to all their ancestors. Trees with tens of thousands of people open and scroll without delay.
 
 ### See anyone's ancestors
 
@@ -128,8 +128,9 @@ To go to a relative, select their card. To remove a relationship, point to the c
 2. To see everyone at once, select **Fit**.
 3. To move around the chart, drag it with the mouse.
 4. To zoom, turn the scroll wheel, pinch on a trackpad, or select **−** or **+**. Select the percentage to go back to 100%.
-5. Select a person to highlight them. The list on the left shows the same person.
-6. To edit a person, double-click them, or select them and select **Edit Person**.
+5. Point at a person to highlight them and the lines up to their parents, grandparents and earlier ancestors.
+6. Select a person to highlight them. The list on the left shows the same person.
+7. To edit a person, double-click them, or select them and select **Edit Person**.
 
 Select someone in the list on the left to move the chart to them. People who are not linked to the rest of the family are shown on the right.
 

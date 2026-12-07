@@ -1,0 +1,2 @@
+# GEDCOM test files must stay byte for byte as committed on every OS (one is LF, one is CRLF).
+*.ged -text

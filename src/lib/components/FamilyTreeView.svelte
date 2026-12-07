@@ -1,21 +1,26 @@
 <!-- Family tree: everyone in the file, top to bottom, with the oldest generation at the top.
      Click a person to select them; double-click or Edit Person opens the Person view.
-     Drag the chart to pan. Zoom with the toolbar, the scroll wheel or a pinch over the chart. -->
+     Drag the chart to pan. Zoom with the toolbar, the scroll wheel or a pinch over the chart.
+     Export Image… saves the chart as a PNG or SVG file. -->
 <script lang="ts">
   import { flushSync, tick, untrack } from "svelte";
   import { TREE_BOX as B, layoutFamilyTree, type TreeLink } from "$lib/familytree";
-  import { displayName, lifeSpan, type Snapshot } from "$lib/tree";
+  import { displayName, lifeSpan, treeName, type Snapshot } from "$lib/tree";
+  import { treeImage } from "$lib/chartimage";
+  import type { ImageSource } from "./ExportImage.svelte";
 
   let {
     snapshot,
     selectedId,
     onselect,
     onedit,
+    onexportimage,
   }: {
     snapshot: Snapshot;
     selectedId: string | null;
     onselect: (id: string) => void;
     onedit: (id: string) => void;
+    onexportimage: () => void;
   } = $props();
 
   const PAD = 32;
@@ -161,6 +166,21 @@
     event.preventDefault();
   }
 
+  /** The chart for Export Image. The image uses the same padding as the screen. */
+  export function imageSource(): ImageSource {
+    return {
+      title: "Family Tree",
+      fileName: `${treeName(snapshot).replace(/\.ged$/i, "")} - Family Tree`,
+      chart: () => treeImage(layout),
+      visible: () => ({
+        x: (canvas?.scrollLeft ?? 0) / scale,
+        y: (canvas?.scrollTop ?? 0) / scale,
+        width: (canvas?.clientWidth ?? fullWidth) / scale,
+        height: (canvas?.clientHeight ?? fullHeight) / scale,
+      }),
+    };
+  }
+
   function choose(id: string) {
     if (id === selectedId) return;
     clicked = true;
@@ -201,6 +221,9 @@
         </button>
       </div>
       <button class="btn" title="Show the whole tree" onclick={fit}>Fit</button>
+      <button class="btn" title="Save the chart as a PNG or SVG image" onclick={onexportimage}>
+        Export Image…
+      </button>
       <button
         class="btn"
         disabled={!selected}

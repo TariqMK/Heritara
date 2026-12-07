@@ -90,7 +90,7 @@ pub fn read(bytes: &[u8]) -> Result<Opened, FileError> {
 
 /// Saves the tree as GEDCOM 7.
 pub fn save(doc: &Document, path: &Path) -> Result<(), FileError> {
-    write_safely(path, &doc.to_text())
+    write_safely(path, doc.to_text().as_bytes())
 }
 
 /// Writes a GEDCOM 5.5.1 copy of the tree for apps that can't read GEDCOM 7.
@@ -105,13 +105,13 @@ pub fn export_551(
         .to_string()
         .to_uppercase();
     let export = downgrade::to_gedcom_551(doc, app_version, &today);
-    write_safely(path, &export.text)?;
+    write_safely(path, export.text.as_bytes())?;
     Ok(export.notes)
 }
 
 /// Writes a temporary file next to the target first, then renames it,
-/// so a crash or full disk never leaves a half-written tree.
-fn write_safely(path: &Path, text: &str) -> Result<(), FileError> {
+/// so a crash or full disk never leaves a half-written file.
+pub fn write_safely(path: &Path, bytes: &[u8]) -> Result<(), FileError> {
     let dir = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -119,11 +119,11 @@ fn write_safely(path: &Path, text: &str) -> Result<(), FileError> {
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "tree.ged".into());
+        .unwrap_or_else(|| "file".into());
     let temp = dir.join(format!(".{name}.saving"));
     let result = (|| {
         let mut file = fs::File::create(&temp)?;
-        file.write_all(text.as_bytes())?;
+        file.write_all(bytes)?;
         file.sync_all()?;
         fs::rename(&temp, path)
     })();

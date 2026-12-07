@@ -35,6 +35,10 @@ The Tree view shows everyone in your file on one chart. The oldest generation is
 
 The Pedigree view puts one person on the left and their parents, grandparents and great-grandparents in columns to the right, up to six generations. Select any ancestor to move the chart to them. A big tree never gets messy, because the chart always shows one person's line at a time.
 
+### Save a chart as an image
+
+Save the Tree or Pedigree chart as a PNG or SVG image to print it or share it. Choose a light or dark background, and the whole chart or only the part you see.
+
 ### Dates the way you write them
 
 Type "12 March 1890", "about 1900" or "between 1890 and 1895". Heritara saves each one as a standard GEDCOM date. If you type something that isn't a date, like "the winter of the big snow", Heritara keeps your words as they are.
@@ -139,6 +143,17 @@ Select someone in the list on the left to move the chart to them. People who are
 6. To edit the person in the middle, select **Edit Person**.
 
 A **›** next to a name means there are more ancestors. Select that person to see them. If the same ancestor appears twice, for example when cousins married, their second box is dashed and marked **Repeated**.
+
+### Save a chart as an image
+
+1. Open the **Tree** or **Pedigree** view.
+2. Select **Export Image…** above the chart. On macOS, you can also select **File > Export Image…**.
+3. Choose the **Format**: **PNG** for any image viewer, or **SVG** to stay sharp at any size.
+4. Choose the **Theme**: **Light** or **Dark**.
+5. Choose the **Area**: **Whole Chart**, or **Visible Part** for only what you see in the window.
+6. Select **Export…**, then choose a name and a folder.
+
+The image shows names and years only. It doesn't show the selection or the **Add Father** and **Add Mother** buttons. A PNG is saved at twice the screen size, so text stays sharp. A very large tree is saved smaller, because a PNG can't be bigger than 16,000 px on a side.
 
 ### Save and open trees
 

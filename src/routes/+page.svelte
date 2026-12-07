@@ -12,6 +12,7 @@
   import PersonPicker from "$lib/components/PersonPicker.svelte";
   import PedigreeView from "$lib/components/PedigreeView.svelte";
   import FamilyTreeView from "$lib/components/FamilyTreeView.svelte";
+  import ExportImage from "$lib/components/ExportImage.svelte";
   import {
     displayName,
     emptyEdit,
@@ -235,6 +236,22 @@
     };
   }
 
+  let treeView = $state<FamilyTreeView>();
+  let pedigreeView = $state<PedigreeView>();
+  let exportImageDialog = $state<ExportImage>();
+
+  /** Opens Export Image for the chart on screen. From the Person view, opens the Tree view first. */
+  async function exportImage() {
+    if (!snap.open || snap.people.length === 0) return;
+    await settle();
+    if (view === "person") {
+      view = "tree";
+      await tick();
+    }
+    const chart = view === "pedigree" ? pedigreeView : treeView;
+    if (chart) exportImageDialog?.open(chart.imageSource());
+  }
+
   function inTextField() {
     const a = document.activeElement;
     return a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement;
@@ -391,6 +408,7 @@
     save: saveTree,
     "save-as": saveTreeAs,
     "export-551": exportTree,
+    "export-image": exportImage,
     undo,
     redo,
     "view-person": () => showView("person"),
@@ -577,7 +595,9 @@
         <div class="detail">
           {#if view === "tree" && snap.people.length > 0}
             <FamilyTreeView
+              bind:this={treeView}
               snapshot={snap}
+              onexportimage={exportImage}
               {selectedId}
               onselect={select}
               onedit={(id) => {
@@ -587,7 +607,9 @@
             />
           {:else if selected && view === "pedigree"}
             <PedigreeView
+              bind:this={pedigreeView}
               snapshot={snap}
+              onexportimage={exportImage}
               rootId={selected.id}
               bind:generations
               {canBack}
@@ -723,6 +745,8 @@
 <svelte:window {onkeydown} />
 
 <PersonPicker bind:this={picker} people={snap.people} />
+
+<ExportImage bind:this={exportImageDialog} onresult={(text, kind) => (banner = { text, kind })} />
 
 <dialog
   bind:this={unsavedDialog}

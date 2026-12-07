@@ -183,6 +183,9 @@ export const tree = {
   saveAs: (path: string): Reply => invoke("tree_save_as", { path }),
   /** Writes a GEDCOM 5.5.1 copy. Returns what 5.5.1 couldn't hold in a standard field. */
   export551: (path: string): Promise<string[]> => invoke("tree_export_551", { path }),
+  /** Saves a chart image. Returns the saved file's name. */
+  exportImage: (path: string, bytes: Uint8Array): Promise<string> =>
+    invoke("export_image", bytes, { headers: { path: encodeURIComponent(path) } }),
   close: (): Reply => invoke("tree_close"),
   undo: (): Reply => invoke("tree_undo"),
   redo: (): Reply => invoke("tree_redo"),

@@ -174,7 +174,11 @@ fn build_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::
             )?,
             6,
         )?;
-        file.insert(&PredefinedMenuItem::separator(app)?, 7)?;
+        file.insert(
+            &MenuItem::with_id(app, "export-image", "Export Image…", true, None::<&str>)?,
+            7,
+        )?;
+        file.insert(&PredefinedMenuItem::separator(app)?, 8)?;
     }
     // View menu: switch views and move through the people you have looked at.
     if let Some(view) = submenu("View") {
@@ -299,6 +303,7 @@ pub fn run() {
             session::tree_save,
             session::tree_save_as,
             session::tree_export_551,
+            session::export_image,
             session::tree_close,
             session::tree_undo,
             session::tree_redo,
@@ -324,7 +329,7 @@ pub fn run() {
             {
                 app.set_menu(build_menu(app.handle())?)?;
                 app.on_menu_event(|app, event| {
-                    const OURS: [&str; 14] = [
+                    const OURS: [&str; 15] = [
                         "view-person",
                         "view-pedigree",
                         "view-tree",
@@ -337,6 +342,7 @@ pub fn run() {
                         "save",
                         "save-as",
                         "export-551",
+                        "export-image",
                         "undo",
                         "redo",
                     ];

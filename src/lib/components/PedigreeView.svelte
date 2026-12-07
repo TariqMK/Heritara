@@ -1,9 +1,12 @@
 <!-- Pedigree chart: the focus person on the left and their ancestors in columns to the right.
-     Click a person to centre the chart on them; empty slots add a missing parent. -->
+     Click a person to centre the chart on them; empty slots add a missing parent.
+     Export Image… saves the chart as a PNG or SVG file. -->
 <script lang="ts">
   import { untrack } from "svelte";
   import { BOX, buildPedigree, layoutPedigree, type Placed } from "$lib/pedigree";
   import { displayName, lifeSpan, type Snapshot } from "$lib/tree";
+  import { pedigreeImage } from "$lib/chartimage";
+  import type { ImageSource } from "./ExportImage.svelte";
 
   let {
     snapshot,
@@ -16,6 +19,7 @@
     onaddparent,
     onback,
     onforward,
+    onexportimage,
   }: {
     snapshot: Snapshot;
     rootId: string;
@@ -27,6 +31,7 @@
     onaddparent: (childId: string, role: "father" | "mother") => void;
     onback: () => void;
     onforward: () => void;
+    onexportimage: () => void;
   } = $props();
 
   const layout = $derived(layoutPedigree(buildPedigree(snapshot, rootId, generations)));
@@ -55,6 +60,28 @@
     const y2 = to.y + BOX.height / 2;
     const mid = x1 + BOX.gap / 2;
     return `M${x1} ${y1} H${mid} V${y2} H${x2}`;
+  }
+
+  /** The chart for Export Image. The image has 8 px more padding than the screen (32, not 24). */
+  export function imageSource(): ImageSource {
+    const screenW = layout.width + PAD * 2;
+    const screenH = layout.height + PAD * 2;
+    // A screen edge maps to the image edge; a point inside moves by the extra padding.
+    const map = (p: number, full: number) => (p <= 0 ? 0 : p >= full ? full + 16 : p + 8);
+    return {
+      title: "Pedigree",
+      fileName: root ? `Ancestors of ${displayName(root)}` : "Pedigree",
+      chart: () => pedigreeImage(layout),
+      visible: () => {
+        const l = canvas?.scrollLeft ?? 0;
+        const t = canvas?.scrollTop ?? 0;
+        const x1 = map(l, screenW);
+        const y1 = map(t, screenH);
+        const x2 = map(l + (canvas?.clientWidth ?? screenW), screenW);
+        const y2 = map(t + (canvas?.clientHeight ?? screenH), screenH);
+        return { x: x1, y: y1, width: x2 - x1, height: y2 - y1 };
+      },
+    };
   }
 
   function slotLabel(b: Placed): string {
@@ -101,6 +128,9 @@
         {/each}
       </div>
       <span class="seg-label">generations</span>
+      <button class="btn" title="Save the chart as a PNG or SVG image" onclick={onexportimage}>
+        Export Image…
+      </button>
       {#if root}
         <button class="btn" onclick={() => onedit(root.id)}>Edit Person</button>
       {/if}

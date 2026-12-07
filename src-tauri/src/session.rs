@@ -442,6 +442,76 @@ pub fn tree_export_551(
     lock(&state).export_551(Path::new(&path))
 }
 
+/// Saves a chart image the window drew (PNG or SVG). The bytes come as the raw request
+/// body and the path in the "path" header, so a large PNG isn't sent as JSON.
+#[tauri::command]
+pub fn export_image(request: tauri::ipc::Request<'_>) -> Result<String, String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("Heritara couldn't save the image: no image data arrived.".into());
+    };
+    let path = request
+        .headers()
+        .get("path")
+        .and_then(|v| v.to_str().ok())
+        .map(percent_decode)
+        .ok_or("Heritara couldn't save the image: no file name arrived.")?;
+    let format = if bytes.starts_with(b"\x89PNG") {
+        "png"
+    } else {
+        "svg"
+    };
+    let path = image_path(Path::new(&path), format);
+    gedcom::write_safely(&path, bytes).map_err(|e| {
+        log::error!("Image export failed for {}: {e}", path.display());
+        format!("Heritara couldn't save the image. {e}")
+    })?;
+    log::info!(
+        "Exported a {} image ({} bytes) to {}",
+        format.to_uppercase(),
+        bytes.len(),
+        path.display()
+    );
+    Ok(path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default())
+}
+
+/// Adds .png or .svg when the chosen name has a different or no extension.
+pub fn image_path(path: &Path, format: &str) -> PathBuf {
+    let ok = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(format));
+    if ok {
+        path.to_path_buf()
+    } else {
+        let mut name = path.as_os_str().to_owned();
+        name.push(".");
+        name.push(format);
+        PathBuf::from(name)
+    }
+}
+
+/// Undoes encodeURIComponent, which the window uses so any file name fits in a header.
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).ok();
+            if let Some(b) = hex.and_then(|h| u8::from_str_radix(h, 16).ok()) {
+                out.push(b);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 #[tauri::command]
 pub fn tree_close(state: State<'_, SessionState>) -> Snapshot {
     lock(&state).close()
@@ -528,6 +598,38 @@ pub fn quit_confirmed(app: tauri::AppHandle, confirmed: State<'_, QuitConfirmed>
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn image_path_adds_the_format_extension() {
+        use super::image_path;
+        use std::path::Path;
+        assert_eq!(
+            image_path(Path::new("a/Tree.png"), "png"),
+            Path::new("a/Tree.png")
+        );
+        assert_eq!(
+            image_path(Path::new("a/Tree.PNG"), "png"),
+            Path::new("a/Tree.PNG")
+        );
+        assert_eq!(
+            image_path(Path::new("a/Tree"), "svg"),
+            Path::new("a/Tree.svg")
+        );
+        assert_eq!(
+            image_path(Path::new("a/Smith v1.2"), "png"),
+            Path::new("a/Smith v1.2.png")
+        );
+    }
+
+    #[test]
+    fn percent_decode_reads_encoded_names() {
+        assert_eq!(
+            super::percent_decode("C%3A%5CZo%C3%AB%20Tree.png"),
+            "C:\\Zoë Tree.png"
+        );
+        assert_eq!(super::percent_decode("100%"), "100%");
+        assert_eq!(super::percent_decode("a%zzb"), "a%zzb");
+    }
+
     use super::*;
 
     fn person(given: &str) -> PersonEdit {

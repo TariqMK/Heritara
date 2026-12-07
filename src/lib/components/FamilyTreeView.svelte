@@ -1,8 +1,8 @@
 <!-- Family tree: everyone in the file, top to bottom, with the oldest generation at the top.
      Click a person to select them; double-click or Edit Person opens the Person view.
-     Zoom with the toolbar, or pinch / Ctrl+scroll over the chart. -->
+     Drag the chart to pan. Zoom with the toolbar, the scroll wheel or a pinch over the chart. -->
 <script lang="ts">
-  import { tick, untrack } from "svelte";
+  import { flushSync, tick, untrack } from "svelte";
   import { TREE_BOX as B, layoutFamilyTree, type TreeLink } from "$lib/familytree";
   import { displayName, lifeSpan, type Snapshot } from "$lib/tree";
 
@@ -52,12 +52,10 @@
     const py = cy ?? canvas.clientHeight / 2;
     const fx = (canvas.scrollLeft + px) / scale;
     const fy = (canvas.scrollTop + py) / scale;
-    scale = next;
-    tick().then(() => {
-      if (!canvas) return;
-      canvas.scrollLeft = fx * scale - px;
-      canvas.scrollTop = fy * scale - py;
-    });
+    // Resize the chart now, so a burst of wheel events each starts from the right scroll offset.
+    flushSync(() => (scale = next));
+    canvas.scrollLeft = fx * scale - px;
+    canvas.scrollTop = fy * scale - py;
   }
 
   function fit() {
@@ -103,15 +101,64 @@
   });
 
   function onwheel(event: WheelEvent) {
-    // Pinch on a trackpad arrives as a wheel event with ctrlKey set.
-    if (!event.ctrlKey || !canvas) return;
+    // Sideways scrolling (Shift+wheel, tilt wheels) still scrolls the chart.
+    if (!canvas || event.deltaY === 0) return;
     event.preventDefault();
+    // Wheels report pixels, lines or pages depending on the platform.
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1;
+    let dy = event.deltaY * unit;
+    // A pinch on a trackpad arrives with ctrlKey set and small steps. A wheel notch can be
+    // 100 px or more, so it is capped to keep each notch to about 20%.
+    if (!event.ctrlKey) dy = Math.max(-60, Math.min(60, dy)) * (2 / 3);
     const rect = canvas.getBoundingClientRect();
-    zoomTo(
-      scale * Math.exp(-event.deltaY / 200),
-      event.clientX - rect.left,
-      event.clientY - rect.top,
-    );
+    zoomTo(scale * Math.exp(-dy / 200), event.clientX - rect.left, event.clientY - rect.top);
+  }
+
+  // Drag panning. A press only becomes a drag after it moves a few pixels, so clicks and
+  // double-clicks on people still work.
+  const DRAG_START = 4;
+  let drag: { id: number; x: number; y: number; left: number; top: number } | null = null;
+  let panning = $state(false);
+  let swallowClick = false;
+
+  function onpointerdown(event: PointerEvent) {
+    if (!canvas || (event.button !== 0 && event.button !== 1)) return;
+    if (event.button === 1) event.preventDefault(); // no autoscroll on Windows / Linux
+    drag = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      left: canvas.scrollLeft,
+      top: canvas.scrollTop,
+    };
+  }
+
+  function onpointermove(event: PointerEvent) {
+    if (!canvas || !drag || event.pointerId !== drag.id) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!panning) {
+      if (Math.hypot(dx, dy) < DRAG_START) return;
+      panning = true;
+      canvas.setPointerCapture(event.pointerId);
+    }
+    canvas.scrollLeft = drag.left - dx;
+    canvas.scrollTop = drag.top - dy;
+  }
+
+  function endDrag(event: PointerEvent) {
+    if (!drag || event.pointerId !== drag.id) return;
+    if (panning) swallowClick = event.type === "pointerup";
+    drag = null;
+    panning = false;
+  }
+
+  /** Stops the click that ends a drag from selecting the person under the pointer. */
+  function onclickcapture(event: MouseEvent) {
+    if (!swallowClick) return;
+    swallowClick = false;
+    event.stopPropagation();
+    event.preventDefault();
   }
 
   function choose(id: string) {
@@ -165,7 +212,18 @@
     </div>
   </div>
 
-  <div class="canvas" bind:this={canvas} {onwheel}>
+  <div
+    class="canvas"
+    class:panning
+    role="presentation"
+    bind:this={canvas}
+    {onwheel}
+    {onpointerdown}
+    {onpointermove}
+    onpointerup={endDrag}
+    onpointercancel={endDrag}
+    {onclickcapture}
+  >
     <div
       class="sizer"
       style:width={`${fullWidth * scale}px`}
@@ -308,6 +366,14 @@
     flex: 1;
     overflow: auto;
     min-height: 0;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .canvas.panning,
+  .canvas.panning .person {
+    cursor: grabbing;
   }
 
   .sizer {

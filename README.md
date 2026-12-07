@@ -122,9 +122,10 @@ To go to a relative, select their card. To remove a relationship, point to the c
 
 1. Select **Tree** at the top of the window, or press ⌘3 (Ctrl+3).
 2. To see everyone at once, select **Fit**.
-3. To zoom, select **−** or **+**, pinch on a trackpad, or hold Ctrl and scroll. Select the percentage to go back to 100%.
-4. Select a person to highlight them. The list on the left shows the same person.
-5. To edit a person, double-click them, or select them and select **Edit Person**.
+3. To move around the chart, drag it with the mouse.
+4. To zoom, turn the scroll wheel, pinch on a trackpad, or select **−** or **+**. Select the percentage to go back to 100%.
+5. Select a person to highlight them. The list on the left shows the same person.
+6. To edit a person, double-click them, or select them and select **Edit Person**.
 
 Select someone in the list on the left to move the chart to them. People who are not linked to the rest of the family are shown on the right.
 

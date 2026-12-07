@@ -22,9 +22,10 @@ export function person(id: string, sex: Sex | null, birthYear: number | null = n
 
 /** Builds a snapshot and fills in each person's family links from the families. */
 export function snap(people: Person[], families: Family[]): Snapshot {
+  const byId = new Map(people.map((p) => [p.id, p]));
   for (const f of families) {
-    for (const id of f.partners) people.find((p) => p.id === id)!.partnerFamilies.push(f.id);
-    for (const id of f.children) people.find((p) => p.id === id)!.parentFamilies.push(f.id);
+    for (const id of f.partners) byId.get(id)!.partnerFamilies.push(f.id);
+    for (const id of f.children) byId.get(id)!.parentFamilies.push(f.id);
   }
   return {
     open: true,
@@ -193,9 +194,142 @@ describe("layoutFamilyTree", () => {
     expect(f2.busY).toBeLessThan(box("Rose").y);
   });
 
+  it("keeps overlapping family lines at different heights", () => {
+    expectLinesApart(layout);
+    expectLinesApart(layoutFamilyTree(cousins()));
+  });
+
+  it("centres every couple over their children in a large family", () => {
+    const big = layoutFamilyTree(descendants(6));
+    expect(big.boxes.length).toBeGreaterThan(20000);
+    expectNoOverlaps(big);
+    for (const l of big.links) {
+      if (l.children.length === 0) continue;
+      const xs = l.children.map((c) => c.x);
+      expect(Math.abs((Math.min(...xs) + Math.max(...xs)) / 2 - l.anchor.x)).toBeLessThan(1);
+    }
+  });
+
+  it("puts each couple between the husband's and the wife's parents", () => {
+    const s = ancestry(6);
+    const tree = layoutFamilyTree(s);
+    expectNoOverlaps(tree);
+    expectLinesApart(tree);
+    const at = new Map(tree.boxes.map((b) => [b.person.id, b]));
+    const anchorOf = new Map(tree.links.map((l) => [l.familyId, l.anchor.x]));
+    let checked = 0;
+    for (const f of s.families) {
+      const parents = f.partners.map((id) => s.families.find((g) => g.children.includes(id)));
+      if (f.partners.length < 2 || parents.some((g) => !g)) continue;
+      const [a, b] = parents.map((g) => anchorOf.get(g!.id)!).sort((x, y) => x - y);
+      const centre = (at.get(f.partners[0])!.x + at.get(f.partners[1])!.x) / 2 + TREE_BOX.width / 2;
+      expect(centre).toBeGreaterThanOrEqual(a);
+      expect(centre).toBeLessThanOrEqual(b);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(20);
+  });
+
   it("lays out an empty tree", () => {
     const empty = layoutFamilyTree(snap([], []));
     expect(empty.boxes).toHaveLength(0);
     expect(empty.width).toBe(0);
   });
 });
+
+// Three brothers marry and have four children each, so the children's rows are wide and
+// the lines from neighbouring couples overlap.
+function cousins(): Snapshot {
+  const people = [person("A", "M", 1900), person("B", "F", 1900)];
+  const families = [fam("F0", ["A", "B"], ["S0", "S1", "S2"])];
+  for (let i = 0; i < 3; i++) {
+    people.push(person(`S${i}`, "M", 1925 + i), person(`W${i}`, "F", 1926));
+    const kids = [0, 1, 2, 3].map((k) => `K${i}${k}`);
+    for (const k of kids) people.push(person(k, null, 1950));
+    families.push(fam(`F${i + 1}`, [`S${i}`, `W${i}`], kids));
+  }
+  return snap(people, families);
+}
+
+/** No two joining lines that overlap share a height, and each stays between its rows. */
+function expectLinesApart(layout: ReturnType<typeof layoutFamilyTree>) {
+  const lines = layout.links
+    .filter((l) => l.children.length > 0)
+    .map((l) => {
+      const xs = [l.anchor.x, ...l.children.map((c) => c.x)];
+      return { l, lo: Math.min(...xs), hi: Math.max(...xs) };
+    });
+  for (const { l } of lines) {
+    expect(l.busY).toBeGreaterThan(l.anchor.y);
+    expect(l.busY).toBeLessThan(Math.min(...l.children.map((c) => c.y)));
+  }
+  for (const a of lines) {
+    for (const b of lines) {
+      if (a === b || a.lo > b.hi || b.lo > a.hi) continue;
+      expect(Math.abs(a.l.busY - b.l.busY)).toBeGreaterThanOrEqual(TREE_BOX.laneGap);
+    }
+  }
+}
+
+/** Each row's boxes are at least a box width apart. */
+function expectNoOverlaps(layout: ReturnType<typeof layoutFamilyTree>) {
+  const rows = new Map<number, number[]>();
+  for (const b of layout.boxes) {
+    if (!rows.has(b.row)) rows.set(b.row, []);
+    rows.get(b.row)!.push(b.x);
+  }
+  for (const xs of rows.values()) {
+    xs.sort((a, b) => a - b);
+    for (let i = 1; i < xs.length; i++) {
+      expect(xs[i] - xs[i - 1]).toBeGreaterThanOrEqual(TREE_BOX.width);
+    }
+  }
+}
+
+// A couple's descendants over `gens` generations: one to five children per couple, each
+// child marrying someone whose parents are not recorded.
+function descendants(gens: number): Snapshot {
+  const people = [person("A", "M", 1700), person("B", "F", 1700)];
+  const families: Family[] = [];
+  let couples = [["A", "B"]];
+  let n = 0;
+  for (let g = 1; g <= gens; g++) {
+    const next: string[][] = [];
+    for (const pair of couples) {
+      const kids: string[] = [];
+      for (let k = 0; k <= n % 5 && kids.length < 5; k++) {
+        const id = `C${n++}`;
+        people.push(person(id, null, 1700 + g * 28 + k));
+        kids.push(id);
+        if (g < gens) {
+          people.push(person(`S${id}`, null, 1700 + g * 28));
+          next.push([id, `S${id}`]);
+        }
+      }
+      families.push(fam(`F${families.length}`, pair, kids));
+    }
+    couples = next;
+  }
+  return snap(people, families);
+}
+
+// Someone's parents, grandparents and so on, `depth` generations back. Every couple also
+// has one other child, who has a family of their own.
+function ancestry(depth: number): Snapshot {
+  const people: Person[] = [person("Me", null, 2000)];
+  const families: Family[] = [];
+  let n = 0;
+  const up = (child: string, year: number, d: number) => {
+    if (d === 0) return;
+    const [dad, mum, sib, inLaw, nephew] = ["D", "M", "S", "L", "N"].map((p) => `${p}${n}`);
+    n++;
+    for (const id of [dad, mum, sib, inLaw]) people.push(person(id, null, year - 28));
+    people.push(person(nephew, null, year));
+    families.push(fam(`F${families.length}`, [dad, mum], [child, sib]));
+    families.push(fam(`F${families.length}`, [sib, inLaw], [nephew]));
+    up(dad, year - 28, d - 1);
+    up(mum, year - 28, d - 1);
+  };
+  up("Me", 2000, depth);
+  return snap(people, families);
+}

@@ -1,10 +1,13 @@
 <!-- Family tree: everyone in the file, top to bottom, with the oldest generation at the top.
      Click a person to select them; double-click or Edit Person opens the Person view.
      Drag the chart to pan. Zoom with the toolbar, the scroll wheel or a pinch over the chart.
-     Export Image… saves the chart as a PNG or SVG file. -->
+     Export Image… saves the chart as a PNG or SVG file. Pointing at a person highlights them
+     and the lines up through all their ancestors. Only the part of the chart in view (and a
+     margin around it) is drawn, so very large trees stay quick to scroll and zoom. -->
 <script lang="ts">
   import { flushSync, tick, untrack } from "svelte";
-  import { TREE_BOX as B, layoutFamilyTree, type TreeLink } from "$lib/familytree";
+  import { TREE_BOX as B, layoutFamilyTree } from "$lib/familytree";
+  import { ancestryLines, boxesIn, childLines, indexLayout, linksIn } from "$lib/treeview";
   import { displayName, lifeSpan, treeName, type Snapshot } from "$lib/tree";
   import { treeImage } from "$lib/chartimage";
   import type { ImageSource } from "./ExportImage.svelte";
@@ -30,17 +33,61 @@
   const selected = $derived(snapshot.people.find((p) => p.id === selectedId) ?? null);
   const fullWidth = $derived(layout.width + PAD * 2);
   const fullHeight = $derived(layout.height + PAD * 2);
+  const index = $derived(indexLayout(layout));
   let scale = $state(1);
   let canvas = $state<HTMLDivElement>();
   let clicked = false;
 
-  /** Lines from a family's parents down to each child. */
-  function childLines(l: TreeLink): string {
-    if (l.children.length === 0) return "";
-    const xs = [l.anchor.x, ...l.children.map((c) => c.x)];
-    let d = `M${l.anchor.x} ${l.anchor.y} V${l.busY} M${Math.min(...xs)} ${l.busY} H${Math.max(...xs)}`;
-    for (const c of l.children) d += ` M${c.x} ${l.busY} V${c.y}`;
-    return d;
+  // The part of the chart in view, in screen pixels, kept up to date as it scrolls or resizes.
+  let view = $state({ left: 0, top: 0, width: 0, height: 0 });
+  let viewFrame = 0;
+  function readView() {
+    viewFrame = 0;
+    if (!canvas) return;
+    view = {
+      left: canvas.scrollLeft,
+      top: canvas.scrollTop,
+      width: canvas.clientWidth,
+      height: canvas.clientHeight,
+    };
+  }
+  function onscroll() {
+    if (!viewFrame) viewFrame = requestAnimationFrame(readView);
+  }
+  $effect(() => {
+    if (!canvas) return;
+    const observer = new ResizeObserver(onscroll);
+    observer.observe(canvas);
+    readView();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(viewFrame);
+    };
+  });
+
+  // What gets drawn: the view plus half a screen around it, in chart coordinates, rounded
+  // out to a grid so that scrolling a little doesn't change what is drawn.
+  const TILE = 512;
+  const drawn = $derived.by(() => {
+    const margin = Math.max(view.width, view.height) / 2 / scale;
+    const x0 = Math.floor((view.left / scale - PAD - margin) / TILE) * TILE;
+    const y0 = Math.floor((view.top / scale - PAD - margin) / TILE) * TILE;
+    const x1 = Math.ceil(((view.left + view.width) / scale - PAD + margin) / TILE) * TILE;
+    const y1 = Math.ceil(((view.top + view.height) / scale - PAD + margin) / TILE) * TILE;
+    return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+  });
+  const shownBoxes = $derived(boxesIn(index, drawn));
+  const shownLinks = $derived(linksIn(index, drawn));
+
+  // The person under the pointer (or with keyboard focus), and their lines up to every
+  // ancestor.
+  let hoveredId = $state<string | null>(null);
+  const ancestry = $derived(hoveredId ? ancestryLines(snapshot, index, hoveredId) : []);
+  function hover(id: string) {
+    if (!panning) hoveredId = id;
+  }
+  function unhover(id: string) {
+    if (hoveredId === id) hoveredId = null;
   }
 
   function fitScale(): number {
@@ -145,6 +192,7 @@
     if (!panning) {
       if (Math.hypot(dx, dy) < DRAG_START) return;
       panning = true;
+      hoveredId = null;
       canvas.setPointerCapture(event.pointerId);
     }
     canvas.scrollLeft = drag.left - dx;
@@ -246,6 +294,7 @@
     onpointerup={endDrag}
     onpointercancel={endDrag}
     {onclickcapture}
+    {onscroll}
   >
     <div
       class="sizer"
@@ -258,21 +307,31 @@
         style:height={`${fullHeight}px`}
         style:transform={`scale(${scale})`}
       >
-        <svg class="lines" width={fullWidth} height={fullHeight} aria-hidden="true">
-          <g transform={`translate(${PAD} ${PAD})`}>
-            {#each layout.links as l (l.familyId)}
-              {#if l.couple}
-                <path class="couple" d={`M${l.couple.x1} ${l.couple.y} H${l.couple.x2}`} />
-              {/if}
-              <path d={childLines(l)} />
-            {/each}
-          </g>
+        <svg
+          class="lines"
+          style:left={`${drawn.x + PAD}px`}
+          style:top={`${drawn.y + PAD}px`}
+          width={drawn.width}
+          height={drawn.height}
+          viewBox={`${drawn.x} ${drawn.y} ${drawn.width} ${drawn.height}`}
+          aria-hidden="true"
+        >
+          {#each shownLinks as l (l.familyId)}
+            {#if l.couple}
+              <path class="couple" d={`M${l.couple.x1} ${l.couple.y} H${l.couple.x2}`} />
+            {/if}
+            <path d={childLines(l)} />
+          {/each}
+          {#each ancestry as d, i (i)}
+            <path class="ancestry" {d} />
+          {/each}
         </svg>
 
-        {#each layout.boxes as b (b.person.id)}
+        {#each shownBoxes as b (b.person.id)}
           <button
             class="person"
             class:on={b.person.id === selectedId}
+            class:hover={b.person.id === hoveredId}
             style:left={`${b.x + PAD}px`}
             style:top={`${b.y + PAD}px`}
             style:width={`${B.width}px`}
@@ -281,6 +340,10 @@
             aria-current={b.person.id === selectedId ? "true" : undefined}
             onclick={() => choose(b.person.id)}
             ondblclick={() => onedit(b.person.id)}
+            onpointerenter={() => hover(b.person.id)}
+            onpointerleave={() => unhover(b.person.id)}
+            onfocus={() => hover(b.person.id)}
+            onblur={() => unhover(b.person.id)}
           >
             <span class="name">{displayName(b.person)}</span>
             <span class="years">{lifeSpan(b.person)}</span>
@@ -413,7 +476,7 @@
 
   .lines {
     position: absolute;
-    inset: 0;
+    overflow: visible;
     fill: none;
     /* Stronger than the box borders so the family lines read at small zoom levels. */
     stroke: color-mix(in srgb, var(--text-muted) 55%, transparent);
@@ -422,6 +485,13 @@
 
   .lines .couple {
     stroke-width: 2;
+  }
+
+  /* The pointed-at person's lines up through their ancestors. */
+  .lines .ancestry {
+    stroke: color-mix(in srgb, var(--accent) 75%, transparent);
+    stroke-width: 2;
+    stroke-linejoin: round;
   }
 
   .person {
@@ -439,6 +509,11 @@
 
   .person:hover {
     border-color: var(--accent);
+  }
+
+  .person.hover {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
   }
 
   .person.on {

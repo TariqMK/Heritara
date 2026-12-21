@@ -98,7 +98,13 @@ describe("check", () => {
       throw new TypeError("Load failed");
     }) as typeof fetch;
     expect(await errorOf(check("1.0.0", offline))).toBe(
-      "Can't reach GitHub: Load failed. Check the internet connection.",
+      "Can't reach GitHub: Load failed. Check the internet connection, the computer's date and time, and any antivirus or VPN that inspects web traffic.",
+    );
+    const timedOut = (async () => {
+      throw new DOMException("Aborted", "AbortError");
+    }) as typeof fetch;
+    expect(await errorOf(check("1.0.0", timedOut))).toBe(
+      "Can't reach GitHub: no answer after 10 seconds. Check the internet connection.",
     );
   });
 });

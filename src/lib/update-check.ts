@@ -87,13 +87,16 @@ export async function check(current: string, fetchFn: Fetch = fetch): Promise<Up
       cache: "no-store",
     });
   } catch (e) {
-    const reason =
-      e instanceof DOMException && e.name === "AbortError"
-        ? "no answer after 10 seconds"
-        : e instanceof Error
-          ? e.message
-          : String(e);
-    throw new UpdateError(`Can't reach GitHub: ${reason}. Check the internet connection.`);
+    if (e instanceof DOMException && e.name === "AbortError") {
+      throw new UpdateError(
+        "Can't reach GitHub: no answer after 10 seconds. Check the internet connection.",
+      );
+    }
+    // fetch doesn't say why it failed, so the advice also covers a rejected security certificate.
+    const reason = e instanceof Error ? e.message : String(e);
+    throw new UpdateError(
+      `Can't reach GitHub: ${reason}. Check the internet connection, the computer's date and time, and any antivirus or VPN that inspects web traffic.`,
+    );
   } finally {
     clearTimeout(timer);
   }
